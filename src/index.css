@@ -1,0 +1,157 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-arabic: "Amiri", "Traditional Arabic", "Scheherazade New", serif;
+  --font-urdu: "Noto Nastaliq Urdu", "Jameel Noori Nastaleeq", serif;
+
+  --color-emerald-brand: #0D6B4F;
+  --color-emerald-deep: #094E3A;
+  --color-emerald-soft: #E8F3EE;
+  --color-saffron: #D97706;
+  --color-saffron-soft: #FEF3C7;
+  --color-canvas: #FAF8F4;
+  --color-surface: #FFFFFF;
+  --color-ink: #17211F;
+  --color-ink-muted: #52635E;
+  --color-border-hair: #E4DFD5;
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    background-color: #FAF8F4;
+    color: #17211F;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  body {
+    margin: 0;
+    min-height: 100dvh;
+    overflow-x: hidden;
+  }
+
+  button,
+  [role="button"] {
+    cursor: pointer;
+  }
+}
+
+.font-arabic {
+  font-family: var(--font-arabic);
+  direction: rtl;
+  unicode-bidi: isolate;
+  line-height: 1.95;
+}
+
+.font-urdu {
+  font-family: var(--font-urdu);
+  direction: rtl;
+  unicode-bidi: isolate;
+  line-height: 2.35;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.pb-safe {
+  padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+}
+
+.pt-safe {
+  padding-top: max(0rem, env(safe-area-inset-top));
+}
+
+/* Tactile Duolingo-style pressed buttons (compositor-friendly transform) */
+.btn-tactile-emerald {
+  background-color: #0D6B4F;
+  color: #FFFFFF;
+  box-shadow: 0 3px 0 #084A36;
+  transition: transform 140ms cubic-bezier(0.16, 1, 0.3, 1), background-color 140ms ease, box-shadow 140ms ease;
+}
+.btn-tactile-emerald:hover:not(:disabled) {
+  background-color: #0F7A5A;
+}
+.btn-tactile-emerald:active:not(:disabled) {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 #084A36;
+}
+
+.btn-tactile-saffron {
+  background-color: #D97706;
+  color: #FFFFFF;
+  box-shadow: 0 3px 0 #A35704;
+  transition: transform 140ms cubic-bezier(0.16, 1, 0.3, 1), background-color 140ms ease, box-shadow 140ms ease;
+}
+.btn-tactile-saffron:hover:not(:disabled) {
+  background-color: #E0820D;
+}
+.btn-tactile-saffron:active:not(:disabled) {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 #A35704;
+}
+
+.btn-tactile-surface {
+  background-color: #FFFFFF;
+  color: #17211F;
+  border: 1.5px solid #E4DFD5;
+  box-shadow: 0 2px 0 #DDD6C9;
+  transition: transform 140ms cubic-bezier(0.16, 1, 0.3, 1), border-color 140ms ease, background-color 140ms ease, box-shadow 140ms ease;
+}
+.btn-tactile-surface:hover:not(:disabled) {
+  border-color: #0D6B4F;
+  background-color: #F6FAF8;
+}
+.btn-tactile-surface:active:not(:disabled) {
+  transform: translateY(1px);
+  box-shadow: 0 1px 0 #DDD6C9;
+}
+
+@keyframes pop-in {
+  0% {
+    opacity: 0;
+    transform: scale(0.95) translateY(6px);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+@keyframes shake-soft {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-5px); }
+  75% { transform: translateX(5px); }
+}
+
+@keyframes confetti-drop {
+  0% {
+    opacity: 1;
+    transform: translateY(-10vh) rotate(0deg);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(85vh) rotate(540deg);
+  }
+}
+
+.animate-pop-in {
+  animation: pop-in 220ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.animate-shake-soft {
+  animation: shake-soft 280ms ease-in-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-pop-in,
+  .animate-shake-soft {
+    animation: none;
+  }
+  .btn-tactile-emerald,
+  .btn-tactile-saffron,
+  .btn-tactile-surface {
+    transition: none;
+  }
+}

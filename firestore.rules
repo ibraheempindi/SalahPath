@@ -1,0 +1,143 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default deny catch-all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() > 0 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidDateString(val) {
+      return val is string && val.size() <= 10 && val.matches('^$|^\\d{4}-\\d{2}-\\d{2}$');
+    }
+
+    function isValidStringList(val, maxSize) {
+      return val is list
+        && val.size() <= maxSize
+        && (val.size() == 0 || val[0] is string);
+    }
+
+    function isValidUserProgress(data, userId) {
+      return data.keys().hasAll([
+          'ownerId',
+          'xp',
+          'streak',
+          'bestStreak',
+          'lastStudyDate',
+          'dailyGoalXp',
+          'todayXp',
+          'todayDate',
+          'hearts',
+          'language',
+          'completedLessons',
+          'masteredPhrases',
+          'studyDays',
+          'updatedAtMs',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId',
+          'xp',
+          'streak',
+          'bestStreak',
+          'lastStudyDate',
+          'dailyGoalXp',
+          'todayXp',
+          'todayDate',
+          'hearts',
+          'language',
+          'completedLessons',
+          'masteredPhrases',
+          'studyDays',
+          'updatedAtMs',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.ownerId is string
+        && data.ownerId.size() <= 128
+        && data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && data.xp is number && data.xp >= 0 && data.xp <= 1000000
+        && data.streak is number && data.streak >= 0 && data.streak <= 3650
+        && data.bestStreak is number && data.bestStreak >= 0 && data.bestStreak <= 3650
+        && isValidDateString(data.lastStudyDate)
+        && data.dailyGoalXp is number && data.dailyGoalXp >= 10 && data.dailyGoalXp <= 500
+        && data.todayXp is number && data.todayXp >= 0 && data.todayXp <= 5000
+        && isValidDateString(data.todayDate)
+        && data.hearts is number && data.hearts >= 1 && data.hearts <= 5
+        && data.language is string && data.language in ['en', 'ur', 'both']
+        && isValidStringList(data.completedLessons, 50)
+        && isValidStringList(data.masteredPhrases, 100)
+        && isValidStringList(data.studyDays, 180)
+        && data.updatedAtMs is number && data.updatedAtMs >= 0
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    match /users/{userId}/progress/{docId} {
+      allow get: if isValidId(userId) && isValidId(docId) && docId == 'main' && isOwner(userId);
+      allow list: if false;
+
+      allow create: if isVerified()
+        && isValidId(userId)
+        && isValidId(docId)
+        && docId == 'main'
+        && isOwner(userId)
+        && isValidUserProgress(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerified()
+        && isValidId(userId)
+        && isValidId(docId)
+        && docId == 'main'
+        && isOwner(userId)
+        && isValidUserProgress(incoming(), userId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'xp',
+          'streak',
+          'bestStreak',
+          'lastStudyDate',
+          'dailyGoalXp',
+          'todayXp',
+          'todayDate',
+          'hearts',
+          'language',
+          'completedLessons',
+          'masteredPhrases',
+          'studyDays',
+          'updatedAtMs',
+          'updatedAt'
+        ]);
+
+      allow delete: if isVerified() && isValidId(userId) && isValidId(docId) && docId == 'main' && isOwner(userId);
+    }
+  }
+}

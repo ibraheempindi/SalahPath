@@ -1,0 +1,6 @@
+{
+  "name": "SalahPath",
+  "description": "Learn the English and Urdu translation of Muslim prayer (Salah) step by step with audio, gamified lessons, daily streaks, and cloud sync.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

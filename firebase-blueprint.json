@@ -1,0 +1,108 @@
+{
+  "entities": {
+    "UserProgress": {
+      "title": "UserProgress",
+      "description": "Private prayer learning progress, daily streaks, XP, mastered lessons/phrases, and preferences for a single user.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the user who owns this progress record."
+        },
+        "xp": {
+          "type": "number",
+          "description": "Total accumulated experience points."
+        },
+        "streak": {
+          "type": "number",
+          "description": "Current consecutive daily study streak count."
+        },
+        "bestStreak": {
+          "type": "number",
+          "description": "Highest achieved daily study streak count."
+        },
+        "lastStudyDate": {
+          "type": "string",
+          "maxLength": 10,
+          "pattern": "^$|^\\d{4}-\\d{2}-\\d{2}$",
+          "description": "ISO calendar date (YYYY-MM-DD) of the most recent completed lesson."
+        },
+        "dailyGoalXp": {
+          "type": "number",
+          "description": "Selected daily XP target."
+        },
+        "todayXp": {
+          "type": "number",
+          "description": "XP earned on todayDate."
+        },
+        "todayDate": {
+          "type": "string",
+          "maxLength": 10,
+          "pattern": "^$|^\\d{4}-\\d{2}-\\d{2}$",
+          "description": "ISO calendar date (YYYY-MM-DD) for todayXp tracking."
+        },
+        "hearts": {
+          "type": "number",
+          "description": "Remaining practice hearts (1 to 5)."
+        },
+        "language": {
+          "type": "string",
+          "enum": ["en", "ur", "both"],
+          "description": "Preferred translation display language mode."
+        },
+        "completedLessons": {
+          "type": "array",
+          "description": "Bounded list of completed lesson IDs (max 50)."
+        },
+        "masteredPhrases": {
+          "type": "array",
+          "description": "Bounded list of mastered phrase IDs (max 100)."
+        },
+        "studyDays": {
+          "type": "array",
+          "description": "Bounded list of recent YYYY-MM-DD study dates (max 180)."
+        },
+        "updatedAtMs": {
+          "type": "number",
+          "description": "Client millisecond timestamp for deterministic offline merge."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set once on creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp updated on every write."
+        }
+      },
+      "required": [
+        "ownerId",
+        "xp",
+        "streak",
+        "bestStreak",
+        "lastStudyDate",
+        "dailyGoalXp",
+        "todayXp",
+        "todayDate",
+        "hearts",
+        "language",
+        "completedLessons",
+        "masteredPhrases",
+        "studyDays",
+        "updatedAtMs",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/progress/{docId}": {
+      "schema": { "$ref": "#/entities/UserProgress" },
+      "description": "Per-user private progress document (docId: main). Zero PII stored."
+    }
+  }
+}
