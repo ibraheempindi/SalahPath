@@ -1,5 +1,6 @@
 import { Check, Cloud, Flame, Lock, Play, Star } from 'lucide-react';
 import { HERO_IMAGE, LESSONS, UNITS } from '../data/curriculum';
+import { getDayLabel, getStrings, LESSON_SUBTITLES_UR } from '../data/i18n';
 import {
   computeOverallStats,
   getLastSevenDays,
@@ -24,75 +25,80 @@ export function LearnPathView({
   onChangeLanguage,
   onOpenSync,
 }: LearnPathViewProps) {
+  const t = getStrings(progress.appLanguage);
+  const isUrduUI = progress.appLanguage === 'ur';
   const stats = computeOverallStats(progress);
   const week = getLastSevenDays();
   const dailyPct = Math.min(100, Math.round((progress.todayXp / progress.dailyGoalXp) * 100));
   const ringCircumference = 2 * Math.PI * 26;
   const ringOffset = ringCircumference * (1 - dailyPct / 100);
 
+  const nextLessonTitle = isUrduUI ? stats.nextLesson.titleUr : stats.nextLesson.titleEn;
+
   return (
     <div className="mx-auto max-w-6xl px-4 pb-28 pt-4 sm:px-6 lg:pb-12 lg:pt-8">
       <div className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_320px] lg:items-start">
         {/* Main Path Column */}
         <div className="space-y-6">
-          {/* Serene Architectural Hero + Overall Progress Bar */}
-          <section className="relative overflow-hidden rounded-3xl border border-[#E4DFD5] bg-[#0D6B4F]">
-            <div className="relative min-h-[220px] sm:min-h-[240px]">
+          {/* Holy Kaaba (Qibla) Makkah Hero + Overall Progress Bar */}
+          <section className="relative overflow-hidden rounded-3xl border border-[#E4DFD5] bg-[#0D3327]">
+            <div className="relative min-h-[240px] sm:min-h-[268px]">
               <img
                 src={HERO_IMAGE}
-                alt="Sunlit mosque courtyard archway at dawn"
+                alt="The Holy Kaaba (Qibla) in Al-Masjid al-Haram, Makkah at dawn"
                 referrerPolicy="no-referrer"
-                className="absolute inset-0 h-full w-full object-cover"
+                className="absolute inset-0 h-full w-full object-cover object-center"
               />
-              <div className="absolute inset-0 bg-gradient-to-t from-[#082F23]/92 via-[#0A3D2D]/70 to-[#0A3D2D]/35" />
+              <div className="absolute inset-0 bg-gradient-to-t from-[#071F17]/95 via-[#071F17]/65 to-[#071F17]/20" />
 
-              <div className="relative flex flex-col justify-between p-6 sm:p-8 text-white">
-                <div className="max-w-xl">
-                  <p className="text-xs font-medium text-[#FDE68A]">
-                    Salah Translation Journey
-                    <span className="mx-2 opacity-60" aria-hidden="true">·</span>
-                    English &amp; Urdu
-                  </p>
-                  <h1 className="mt-1.5 text-2xl sm:text-3xl font-bold tracking-tight text-balance">
+              <div className="relative flex flex-col justify-between min-h-[250px] sm:min-h-[280px] p-6 sm:p-8 text-white">
+                <div className={`max-w-xl ${isUrduUI ? 'space-y-3' : 'space-y-1.5'}`}>
+                  <p className="text-xs font-medium text-[#FDE68A]">{t.heroKicker}</p>
+                  <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-balance">
                     {stats.completedLessonsCount === stats.totalLessons
-                      ? 'MashaAllah, you completed every lesson'
-                      : `Up next: ${stats.nextLesson.titleEn}`}
+                      ? t.heroTitleDone
+                      : `${t.heroTitleNext}: ${nextLessonTitle}`}
                   </h1>
-                  <p className="mt-1 text-sm text-white/85">
-                    {stats.masteredPhrasesCount} of {stats.totalPhrases} phrases learned
-                    <span className="mx-2 opacity-60" aria-hidden="true">·</span>
-                    {stats.remainingPhrasesCount} remaining
+                  <p className="text-sm text-white/90">
+                    {t.heroLearnedLine(
+                      stats.masteredPhrasesCount,
+                      stats.totalPhrases,
+                      stats.remainingPhrasesCount
+                    )}
                   </p>
                 </div>
 
                 {/* Overall Full-Picture Progress Bar */}
                 <div className="mt-6 space-y-2.5">
                   <div className="flex items-center justify-between text-xs font-semibold text-white/95">
-                    <span className="tabular-nums">
-                      Overall Progress · {stats.percentPhrases}% complete
-                    </span>
+                    <span className="tabular-nums">{t.overallProgress(stats.percentPhrases)}</span>
                     <span className="tabular-nums text-[#FDE68A]">
-                      {stats.completedLessonsCount} / {stats.totalLessons} lessons
+                      {t.lessonsCountLine(stats.completedLessonsCount, stats.totalLessons)}
                     </span>
                   </div>
                   <div
-                    className="h-3 w-full overflow-hidden rounded-full bg-white/20"
+                    className="h-3 w-full overflow-hidden rounded-full bg-white/25"
                     role="progressbar"
                     aria-valuenow={stats.percentPhrases}
                     aria-valuemin={0}
                     aria-valuemax={100}
-                    aria-label="Overall prayer translation progress"
+                    aria-label={t.overallProgress(stats.percentPhrases)}
                   >
                     <div
                       className="h-full rounded-full bg-[#F59E0B] transition-all duration-500 ease-out"
-                      style={{ width: `${Math.max(stats.percentPhrases, stats.masteredPhrasesCount > 0 ? 4 : 0)}%` }}
+                      style={{
+                        width: `${Math.max(
+                          stats.percentPhrases,
+                          stats.masteredPhrasesCount > 0 ? 4 : 0
+                        )}%`,
+                      }}
                     />
                   </div>
                   <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-                    <span className="text-xs text-white/80 tabular-nums">
+                    <span className="text-xs text-white/85 tabular-nums">
                       {stats.remainingLessonsCount === 0
-                        ? 'All 6 units unlocked for review'
-                        : `${stats.remainingLessonsCount} ${stats.remainingLessonsCount === 1 ? 'lesson' : 'lessons'} left to complete your full Salah`}
+                        ? t.remainingAllDone
+                        : t.remainingLessons(stats.remainingLessonsCount)}
                     </span>
                     <button
                       type="button"
@@ -102,10 +108,10 @@ export function LearnPathView({
                       <Play className="h-4 w-4 fill-current" />
                       <span>
                         {stats.completedLessonsCount === 0
-                          ? 'Start Lesson 1'
+                          ? t.startLesson1
                           : stats.completedLessonsCount === stats.totalLessons
-                          ? 'Review Lesson'
-                          : 'Continue Learning'}
+                          ? t.reviewLesson
+                          : t.continueLearning}
                       </span>
                     </button>
                   </div>
@@ -116,17 +122,17 @@ export function LearnPathView({
 
           {/* Translation Language Segmented Switch */}
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <span className="text-sm font-semibold text-[#17211F]">Translation language</span>
+            <span className="text-sm font-semibold text-[#17211F]">{t.translationLanguage}</span>
             <div
               className="inline-flex items-center gap-1 rounded-xl border border-[#E4DFD5] bg-[#EFEBE3] p-1"
               role="group"
-              aria-label="Translation language mode"
+              aria-label={t.translationLanguage}
             >
               {(
                 [
-                  { id: 'en', label: 'English' },
-                  { id: 'ur', label: 'اردو' },
-                  { id: 'both', label: 'Both' },
+                  { id: 'en', label: t.langEnglish },
+                  { id: 'ur', label: t.langUrdu },
+                  { id: 'both', label: t.langBoth },
                 ] as { id: LanguageMode; label: string }[]
               ).map((opt) => (
                 <button
@@ -153,9 +159,9 @@ export function LearnPathView({
               </div>
               <div className="min-w-0">
                 <p className="text-lg font-bold text-[#17211F] tabular-nums leading-tight">
-                  {progress.streak} {progress.streak === 1 ? 'day' : 'days'}
+                  {progress.streak} {t.dayWord(progress.streak)}
                 </p>
-                <p className="text-xs text-[#52635E] truncate">Daily streak</p>
+                <p className="text-xs text-[#52635E] truncate">{t.dailyStreak}</p>
               </div>
             </div>
             <div className="flex items-center gap-3 rounded-2xl border border-[#E4DFD5] bg-white p-4">
@@ -166,7 +172,7 @@ export function LearnPathView({
                 <p className="text-lg font-bold text-[#17211F] tabular-nums leading-tight">
                   {progress.todayXp}/{progress.dailyGoalXp} XP
                 </p>
-                <p className="text-xs text-[#52635E] truncate">Today’s goal</p>
+                <p className="text-xs text-[#52635E] truncate">{t.todaysGoal}</p>
               </div>
             </div>
           </div>
@@ -199,20 +205,18 @@ export function LearnPathView({
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center justify-between gap-2">
                         <p className="text-xs font-medium text-[#52635E] tabular-nums">
-                          Unit {unit.order}
-                          <span className="mx-1.5" aria-hidden="true">·</span>
-                          {unitCompletedCount} of {unitLessons.length} done
+                          {t.unitLabel(unit.order, unitCompletedCount, unitLessons.length)}
                         </p>
                         {unitDone && (
                           <span className="text-xs font-semibold text-[#0D6B4F] inline-flex items-center gap-1 whitespace-nowrap">
-                            <Check className="h-3.5 w-3.5" /> Completed
+                            <Check className="h-3.5 w-3.5" /> {t.completedBadge}
                           </span>
                         )}
                       </div>
                       <h2 className="mt-0.5 text-lg font-bold text-[#17211F] truncate">
-                        {unit.titleEn}
+                        {isUrduUI ? unit.titleUr : unit.titleEn}
                       </h2>
-                      {(progress.language === 'ur' || progress.language === 'both') && (
+                      {!isUrduUI && (progress.language === 'ur' || progress.language === 'both') && (
                         <p className="font-urdu text-sm text-[#0D6B4F] leading-relaxed">
                           {unit.titleUr}
                         </p>
@@ -240,7 +244,9 @@ export function LearnPathView({
                           type="button"
                           disabled={!unlocked}
                           onClick={() => onStartLesson(lesson.id)}
-                          className={`group flex w-full items-center gap-4 px-5 py-4 sm:px-6 text-left transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[#0D6B4F] ${
+                          className={`group flex w-full items-center gap-4 px-5 py-4 sm:px-6 transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[#0D6B4F] ${
+                            isUrduUI ? 'text-right' : 'text-left'
+                          } ${
                             !unlocked
                               ? 'cursor-not-allowed opacity-60 bg-[#FAF8F4]/60'
                               : isCurrent
@@ -268,41 +274,33 @@ export function LearnPathView({
                           </div>
 
                           {/* Lesson Details */}
-                          <div className="min-w-0 flex-1">
+                          <div className={`min-w-0 flex-1 ${isUrduUI ? 'space-y-1.5 py-0.5' : 'space-y-0.5'}`}>
                             <div className="flex flex-wrap items-baseline gap-x-2">
                               <span className="text-base font-bold text-[#17211F]">
-                                {lesson.titleEn}
+                                {isUrduUI ? lesson.titleUr : lesson.titleEn}
                               </span>
-                              {(progress.language === 'ur' || progress.language === 'both') && (
-                                <span className="font-urdu text-sm text-[#0D6B4F]">
-                                  {lesson.titleUr}
-                                </span>
-                              )}
+                              {!isUrduUI &&
+                                (progress.language === 'ur' || progress.language === 'both') && (
+                                  <span className="font-urdu text-sm text-[#0D6B4F]">
+                                    {lesson.titleUr}
+                                  </span>
+                                )}
                             </div>
-                            <p className="mt-0.5 text-sm text-[#52635E] truncate">
-                              {lesson.subtitleEn}
+                            <p className="text-sm text-[#52635E]">
+                              {isUrduUI
+                                ? LESSON_SUBTITLES_UR[lesson.id] || lesson.subtitleEn
+                                : lesson.subtitleEn}
                             </p>
-                            <p className="mt-0.5 text-xs text-[#6B7A75] tabular-nums">
-                              {lesson.phraseIds.length}{' '}
-                              {lesson.phraseIds.length === 1 ? 'phrase' : 'phrases'}
+                            <p className="text-xs text-[#6B7A75] tabular-nums">
+                              {t.phrasesMeta(lesson.phraseIds.length)}
                               <span className="mx-1.5" aria-hidden="true">·</span>
                               +{lesson.xpReward} XP
-                              {completed ? (
-                                <>
-                                  <span className="mx-1.5" aria-hidden="true">·</span>
-                                  Mastered
-                                </>
-                              ) : isCurrent ? (
-                                <>
-                                  <span className="mx-1.5" aria-hidden="true">·</span>
-                                  Ready
-                                </>
-                              ) : (
-                                <>
-                                  <span className="mx-1.5" aria-hidden="true">·</span>
-                                  Complete Lesson {lesson.order - 1} first
-                                </>
-                              )}
+                              <span className="mx-1.5" aria-hidden="true">·</span>
+                              {completed
+                                ? t.masteredLabel
+                                : isCurrent
+                                ? t.readyLabel
+                                : t.completePrevFirst(lesson.order - 1)}
                             </p>
                           </div>
 
@@ -315,7 +313,7 @@ export function LearnPathView({
                                   : 'border border-[#E4DFD5] bg-white text-[#0D6B4F] group-hover:border-[#0D6B4F]'
                               }`}
                             >
-                              {completed ? 'Review' : 'Start'}
+                              {completed ? t.reviewBtn : t.startBtn}
                             </span>
                           )}
                         </button>
@@ -335,14 +333,7 @@ export function LearnPathView({
             <div className="flex items-center gap-4">
               <div className="relative h-16 w-16 shrink-0">
                 <svg className="h-16 w-16 -rotate-90" viewBox="0 0 64 64">
-                  <circle
-                    cx="32"
-                    cy="32"
-                    r="26"
-                    fill="none"
-                    stroke="#EFEBE3"
-                    strokeWidth="6"
-                  />
+                  <circle cx="32" cy="32" r="26" fill="none" stroke="#EFEBE3" strokeWidth="6" />
                   <circle
                     cx="32"
                     cy="32"
@@ -361,12 +352,12 @@ export function LearnPathView({
                 </div>
               </div>
               <div>
-                <h3 className="text-base font-bold text-[#17211F]">Daily Goal</h3>
+                <h3 className="text-base font-bold text-[#17211F]">{t.dailyGoal}</h3>
                 <p className="text-sm text-[#52635E] tabular-nums">
-                  {progress.todayXp} / {progress.dailyGoalXp} XP today
+                  {progress.todayXp} / {progress.dailyGoalXp} XP
                 </p>
                 <p className="mt-0.5 text-xs text-[#6B7A75] tabular-nums">
-                  Total earned: {progress.xp} XP
+                  {t.totalEarned(progress.xp)}
                 </p>
               </div>
             </div>
@@ -377,14 +368,14 @@ export function LearnPathView({
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <Flame className="h-5 w-5 text-[#D97706]" />
-                <h3 className="text-base font-bold text-[#17211F]">Daily Streak</h3>
+                <h3 className="text-base font-bold text-[#17211F]">{t.dailyStreak}</h3>
               </div>
               <span className="text-lg font-bold text-[#D97706] tabular-nums">
-                {progress.streak} {progress.streak === 1 ? 'day' : 'days'}
+                {progress.streak} {t.dayWord(progress.streak)}
               </span>
             </div>
             <p className="mt-1 text-xs text-[#52635E] tabular-nums">
-              Best streak: {progress.bestStreak} {progress.bestStreak === 1 ? 'day' : 'days'}
+              {t.bestStreak(progress.bestStreak)}
             </p>
             <div className="mt-4 grid grid-cols-7 gap-1.5">
               {week.map((day) => {
@@ -400,9 +391,15 @@ export function LearnPathView({
                           : 'bg-[#FAF8F4] text-[#83918C]'
                       }`}
                     >
-                      {studied ? <Check className="h-3.5 w-3.5 stroke-[2.5]" /> : day.label[0]}
+                      {studied ? (
+                        <Check className="h-3.5 w-3.5 stroke-[2.5]" />
+                      ) : (
+                        getDayLabel(day.label, progress.appLanguage, true)[0]
+                      )}
                     </div>
-                    <span className="text-[11px] text-[#6B7A75]">{day.label.slice(0, 2)}</span>
+                    <span className="text-[11px] text-[#6B7A75]">
+                      {getDayLabel(day.label, progress.appLanguage, true)}
+                    </span>
                   </div>
                 );
               })}
@@ -411,22 +408,22 @@ export function LearnPathView({
 
           {/* Full Picture Remaining Summary */}
           <div className="rounded-3xl border border-[#E4DFD5] bg-white p-6">
-            <h3 className="text-base font-bold text-[#17211F]">Learning Summary</h3>
+            <h3 className="text-base font-bold text-[#17211F]">{t.learningSummary}</h3>
             <div className="mt-4 space-y-3 text-sm">
               <div className="flex items-center justify-between border-b border-[#F2EFE8] pb-2.5">
-                <span className="text-[#52635E]">Phrases mastered</span>
+                <span className="text-[#52635E]">{t.phrasesMastered}</span>
                 <span className="font-bold text-[#0D6B4F] tabular-nums">
                   {stats.masteredPhrasesCount} / {stats.totalPhrases}
                 </span>
               </div>
               <div className="flex items-center justify-between border-b border-[#F2EFE8] pb-2.5">
-                <span className="text-[#52635E]">Phrases remaining</span>
+                <span className="text-[#52635E]">{t.phrasesRemaining}</span>
                 <span className="font-bold text-[#17211F] tabular-nums">
                   {stats.remainingPhrasesCount}
                 </span>
               </div>
               <div className="flex items-center justify-between">
-                <span className="text-[#52635E]">Lessons remaining</span>
+                <span className="text-[#52635E]">{t.lessonsRemaining}</span>
                 <span className="font-bold text-[#17211F] tabular-nums">
                   {stats.remainingLessonsCount}
                 </span>
@@ -438,21 +435,23 @@ export function LearnPathView({
           <button
             type="button"
             onClick={onOpenSync}
-            className="flex w-full items-center gap-3 rounded-3xl border border-[#E4DFD5] bg-white p-5 text-left transition-colors hover:border-[#0D6B4F]"
+            className={`flex w-full items-center gap-3 rounded-3xl border border-[#E4DFD5] bg-white p-5 transition-colors hover:border-[#0D6B4F] ${
+              isUrduUI ? 'text-right' : 'text-left'
+            }`}
           >
             <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#E8F3EE] text-[#0D6B4F] shrink-0">
               <Cloud className="h-5 w-5" />
             </div>
             <div className="min-w-0 flex-1">
               <p className="text-sm font-bold text-[#17211F]">
-                {userEmail ? 'Cloud Sync Active' : 'Sync Across Devices'}
+                {userEmail ? t.cloudSyncActive : t.syncAcrossDevices}
               </p>
               <p className="text-xs text-[#52635E] truncate">
                 {userEmail
                   ? syncStatus === 'syncing'
-                    ? 'Saving latest progress...'
+                    ? t.savingLatest
                     : userEmail
-                  : 'Saved locally · Tap to sign in'}
+                  : t.savedLocallyTap}
               </p>
             </div>
           </button>

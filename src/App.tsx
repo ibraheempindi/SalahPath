@@ -11,18 +11,24 @@ import {
   Flame,
   Headphones,
   Heart,
+  HelpCircle,
   User as UserIcon,
   WifiOff,
 } from 'lucide-react';
 import { AudioCompanionView } from './components/AudioCompanionView';
 import { ErrorBoundary } from './components/ErrorBoundary';
+import { HelpAboutView } from './components/HelpAboutView';
 import { LearnPathView } from './components/LearnPathView';
 import { LessonPlayer } from './components/LessonPlayer';
 import { ProfileSyncView } from './components/ProfileSyncView';
 import { ReviewView } from './components/ReviewView';
+import { getPhrasesForLesson } from './data/curriculum';
+import { getStrings } from './data/i18n';
 import { useOnlineStatus } from './hooks/usePWA';
+import { prefetchAudioQueue } from './services/audio';
 import { fetchCloudProgress, saveCloudProgress } from './services/cloudSync';
-import { auth, googleProvider, testConnection } from './services/firebase';
+import { checkIsAppOwner } from './services/feedbackAndStats';
+import { auth, googleProvider } from './services/firebase';
 import {
   applyLessonCompletion,
   computeOverallStats,
@@ -31,7 +37,13 @@ import {
   mergeProgress,
   saveLocalProgress,
 } from './services/progress';
-import { ActiveTab, LanguageMode, SyncStatus, UserProgressData } from './types/app';
+import {
+  ActiveTab,
+  AppLanguage,
+  LanguageMode,
+  SyncStatus,
+  UserProgressData,
+} from './types/app';
 
 function SalahPathApp() {
   const isOnline = useOnlineStatus();
@@ -41,6 +53,7 @@ function SalahPathApp() {
 
   const [authUser, setAuthUser] = useState<User | null>(null);
   const [authReady, setAuthReady] = useState(false);
+  const [isOwner, setIsOwner] = useState(false);
   const [syncStatus, setSyncStatus] = useState<SyncStatus>('local-only');
   const [syncError, setSyncError] = useState<string | null>(null);
 
@@ -48,10 +61,14 @@ function SalahPathApp() {
   const progressRef = useRef(progress);
   progressRef.current = progress;
 
-  // Test Firestore connectivity once on boot
+  const t = getStrings(progress.appLanguage);
+  const isUrduUI = progress.appLanguage === 'ur';
+
+  // Keep <html dir & lang> synced with App Language setting
   useEffect(() => {
-    testConnection().catch(() => {});
-  }, []);
+    document.documentElement.lang = isUrduUI ? 'ur' : 'en';
+    document.documentElement.dir = isUrduUI ? 'rtl' : 'ltr';
+  }, [isUrduUI]);
 
   // Persist locally on every change immediately (offline-first)
   useEffect(() => {
@@ -76,7 +93,11 @@ function SalahPathApp() {
       } catch (err) {
         console.error('Cloud save failed:', err);
         setSyncStatus('error');
-        setSyncError('Progress saved on this device. Cloud sync will retry when connected.');
+        setSyncError(
+          progressRef.current.appLanguage === 'ur'
+            ? 'پیش رفت فون میں محفوظ ہے۔ انٹرنیٹ ملنے پر کلاؤڈ سنک دوبارہ ہوگا۔'
+            : 'Progress saved on this device. Cloud sync will retry when connected.'
+        );
       }
     }, 1000);
   }, []);
@@ -88,15 +109,18 @@ function SalahPathApp() {
       setAuthReady(true);
 
       if (!user) {
+        setIsOwner(false);
         setSyncStatus('local-only');
         return;
       }
 
       if (!navigator.onLine) {
+        setIsOwner(false);
         setSyncStatus('offline');
         return;
       }
 
+      checkIsAppOwner().then((ok) => setIsOwner(ok)).catch(() => setIsOwner(false));
       setSyncStatus('syncing');
       try {
         const cloud = await fetchCloudProgress(user.uid);
@@ -158,6 +182,13 @@ function SalahPathApp() {
     [updateProgress]
   );
 
+  const handleChangeAppLanguage = useCallback(
+    (mode: AppLanguage) => {
+      updateProgress((prev) => ({ ...prev, appLanguage: mode, updatedAtMs: Date.now() }));
+    },
+    [updateProgress]
+  );
+
   const handleSignIn = async () => {
     setSyncError(null);
     try {
@@ -200,6 +231,7 @@ function SalahPathApp() {
 
   const handleResetProgress = () => {
     const fresh = createInitialProgress();
+    fresh.appLanguage = progress.appLanguage;
     setProgress(fresh);
     saveLocalProgress(fresh);
     if (authUser) {
@@ -209,25 +241,48 @@ function SalahPathApp() {
 
   const stats = computeOverallStats(progress);
 
+  // Warm the next unlocked lesson's compressed MP3 audio gently in the background
+  useEffect(() => {
+    if (!isOnline || activeLessonId) return;
+    const nextLessonId = stats.nextLesson.id;
+    let cancelPrefetch: (() => void) | undefined;
+    const timer = window.setTimeout(() => {
+      const phrases = getPhrasesForLesson(nextLessonId);
+      cancelPrefetch = prefetchAudioQueue(
+        phrases.map((p) => ({ text: p.arabic, lang: 'ar' as const, slow: false })),
+        2
+      );
+    }, 1200);
+    return () => {
+      window.clearTimeout(timer);
+      cancelPrefetch?.();
+    };
+  }, [isOnline, activeLessonId, stats.nextLesson.id]);
+
   const navItems: { id: ActiveTab; label: string; Icon: typeof Compass }[] = [
-    { id: 'learn', label: 'Learn', Icon: Compass },
-    { id: 'review', label: 'Phrasebook', Icon: BookOpen },
-    { id: 'audio', label: 'Audio', Icon: Headphones },
-    { id: 'profile', label: 'Progress', Icon: UserIcon },
+    { id: 'learn', label: t.navLearn, Icon: Compass },
+    { id: 'review', label: t.navPhrasebook, Icon: BookOpen },
+    { id: 'audio', label: t.navAudio, Icon: Headphones },
+    { id: 'profile', label: t.navProgress, Icon: UserIcon },
+    { id: 'help', label: t.navHelp, Icon: HelpCircle },
   ];
 
   return (
-    <div className="min-h-dvh bg-[#FAF8F4] text-[#17211F] flex flex-col">
+    <div
+      className={`min-h-dvh bg-[#FAF8F4] text-[#17211F] flex flex-col ${
+        isUrduUI ? 'app-urdu' : ''
+      }`}
+    >
       {/* Top Bar — clean 3-zone desktop header / compact 52px mobile header */}
       <header className="sticky top-0 z-30 border-b border-[#E4DFD5] bg-white/95 backdrop-blur-md pt-safe">
-        <div className="mx-auto flex h-[52px] lg:h-16 max-w-6xl items-center justify-between gap-8 px-4 sm:px-6">
+        <div className="mx-auto flex h-[54px] lg:h-16 max-w-6xl items-center justify-between gap-6 px-4 sm:px-6">
           {/* Zone 1: Brand Wordmark */}
           <button
             type="button"
             onClick={() => setActiveTab('learn')}
             className="text-lg font-extrabold tracking-tight text-[#0D6B4F] whitespace-nowrap shrink-0"
           >
-            SalahPath
+            {t.brand}
           </button>
 
           {/* Zone 2: Desktop Single-Line Navigation Links */}
@@ -248,9 +303,18 @@ function SalahPathApp() {
             ))}
           </nav>
 
-          {/* Zone 3: Desktop Primary Action / Mobile Quiet Stats */}
-          <div className="flex items-center gap-4 shrink-0">
-            <div className="flex items-center gap-3 text-sm font-bold tabular-nums lg:hidden">
+          {/* Zone 3: Primary Action + Quick App Language Toggle */}
+          <div className="flex items-center gap-3 shrink-0">
+            <button
+              type="button"
+              onClick={() => handleChangeAppLanguage(isUrduUI ? 'en' : 'ur')}
+              className="min-h-[36px] rounded-lg border border-[#E4DFD5] bg-[#FAF8F4] px-2.5 text-xs font-bold text-[#0D6B4F] hover:border-[#0D6B4F] whitespace-nowrap shrink-0"
+              aria-label="Switch app language"
+            >
+              {isUrduUI ? 'EN' : 'اردو'}
+            </button>
+
+            <div className="flex items-center gap-2.5 text-sm font-bold tabular-nums lg:hidden">
               <span className="inline-flex items-center gap-1 text-[#D97706]">
                 <Flame className="h-4 w-4" />
                 {progress.streak}
@@ -260,14 +324,15 @@ function SalahPathApp() {
                 {progress.hearts}
               </span>
             </div>
+
             <button
               type="button"
               onClick={() => setActiveLessonId(stats.nextLesson.id)}
               className="hidden lg:inline-flex min-h-[40px] items-center rounded-xl btn-tactile-emerald px-5 text-xs font-bold whitespace-nowrap shrink-0"
             >
               {stats.completedLessonsCount === stats.totalLessons
-                ? 'Practice Prayer'
-                : `Lesson ${stats.nextLesson.order}`}
+                ? t.practicePrayer
+                : `${t.lessonBtnPrefix} ${stats.nextLesson.order}`}
             </button>
           </div>
         </div>
@@ -293,6 +358,7 @@ function SalahPathApp() {
         {activeTab === 'audio' && (
           <AudioCompanionView
             language={progress.language}
+            appLanguage={progress.appLanguage}
             onChangeLanguage={handleChangeLanguage}
           />
         )}
@@ -303,6 +369,7 @@ function SalahPathApp() {
             syncStatus={syncStatus}
             userEmail={authUser?.email || null}
             userDisplayName={authUser?.displayName || null}
+            isOwner={isOwner}
             syncError={syncError}
             onSignIn={handleSignIn}
             onSignOut={handleSignOut}
@@ -314,22 +381,30 @@ function SalahPathApp() {
             onResetProgress={handleResetProgress}
           />
         )}
+
+        {activeTab === 'help' && (
+          <HelpAboutView
+            appLanguage={progress.appLanguage}
+            userEmail={authUser?.email || null}
+            onSignIn={handleSignIn}
+          />
+        )}
       </main>
 
       {/* Mobile Offline Notice */}
       {!isOnline && (
         <div className="fixed bottom-20 left-1/2 z-40 -translate-x-1/2 inline-flex items-center gap-2 rounded-xl bg-[#17211F] px-4 py-2 text-xs font-semibold text-white shadow-md whitespace-nowrap">
           <WifiOff className="h-3.5 w-3.5 text-[#FDE68A]" />
-          Offline · Saving locally
+          {t.offlineBanner}
         </div>
       )}
 
-      {/* Mobile Fixed Bottom Navigation (64px height -> combined sticky 116px < 15% of 844px) */}
+      {/* Mobile Fixed Bottom Navigation (68px height -> generous space for Urdu labels, < 15% of viewport) */}
       <nav
         className="fixed bottom-0 left-0 right-0 z-40 border-t border-[#E4DFD5] bg-white/95 backdrop-blur-md lg:hidden pb-safe"
         aria-label="Primary navigation"
       >
-        <div className="grid h-16 grid-cols-4 items-center">
+        <div className={`grid ${isUrduUI ? 'h-[70px]' : 'h-16'} grid-cols-5 items-center`}>
           {navItems.map(({ id, label, Icon }) => {
             const active = activeTab === id;
             return (
@@ -337,12 +412,16 @@ function SalahPathApp() {
                 key={id}
                 type="button"
                 onClick={() => setActiveTab(id)}
-                className={`flex h-full min-h-[44px] flex-col items-center justify-center gap-1 transition-colors ${
-                  active ? 'text-[#0D6B4F]' : 'text-[#6B7A75]'
-                }`}
+                className={`flex h-full min-h-[44px] flex-col items-center justify-center px-1 transition-colors ${
+                  isUrduUI ? 'gap-0.5 pt-1 pb-1' : 'gap-1'
+                } ${active ? 'text-[#0D6B4F]' : 'text-[#6B7A75]'}`}
               >
-                <Icon className={`h-5 w-5 ${active ? 'stroke-[2.5]' : 'stroke-[1.9]'}`} />
-                <span className="text-[11px] font-semibold tracking-tight whitespace-nowrap">
+                <Icon className={`h-5 w-5 shrink-0 ${active ? 'stroke-[2.5]' : 'stroke-[1.9]'}`} />
+                <span
+                  className={`font-semibold tracking-tight whitespace-nowrap ${
+                    isUrduUI ? 'text-[10px] leading-[1.85]' : 'text-[11px]'
+                  }`}
+                >
                   {label}
                 </span>
               </button>
@@ -356,6 +435,7 @@ function SalahPathApp() {
         <LessonPlayer
           lessonId={activeLessonId}
           language={progress.language}
+          appLanguage={progress.appLanguage}
           hearts={progress.hearts}
           streak={progress.streak}
           onExit={() => setActiveLessonId(null)}

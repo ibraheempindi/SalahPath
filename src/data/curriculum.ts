@@ -1,7 +1,7 @@
 import { LessonDef, PrayerPhrase, UnitDef } from '../types/app';
 
-export const HERO_IMAGE = '/src/assets/images/hero_salah_arch_1798425978083.jpg';
-export const APP_ICON_IMAGE = '/src/assets/images/app_icon_salahpath_1798425979437.jpg';
+export const HERO_IMAGE = '/src/assets/images/hero_makkah_qibla_1798428891929.jpg';
+export const APP_ICON_IMAGE = '/icon-192.png';
 
 const BADGE_OPENING = '/src/assets/images/badge_unit_opening_1798425978230.jpg';
 const BADGE_FATIHAH = '/src/assets/images/badge_unit_fatihah_1798425978522.jpg';

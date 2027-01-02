@@ -4,6 +4,7 @@ import {
   Cloud,
   Download,
   Flame,
+  Globe,
   HardDrive,
   LogOut,
   RefreshCw,
@@ -11,6 +12,7 @@ import {
   Upload,
 } from 'lucide-react';
 import { LESSONS, UNITS } from '../data/curriculum';
+import { getDayLabel, getStrings } from '../data/i18n';
 import { usePWAInstall } from '../hooks/usePWA';
 import {
   buildBackupPayload,
@@ -18,18 +20,22 @@ import {
   getLastSevenDays,
   parseBackupFile,
 } from '../services/progress';
-import { LanguageMode, SyncStatus, UserProgressData } from '../types/app';
+import { AppLanguage, LanguageMode, SyncStatus, UserProgressData } from '../types/app';
+import { OwnerInsightsPanel } from './OwnerInsightsPanel';
 
 interface ProfileSyncViewProps {
   progress: UserProgressData;
   syncStatus: SyncStatus;
   userEmail: string | null;
   userDisplayName: string | null;
+  isOwner: boolean;
   syncError: string | null;
   onSignIn: () => void;
   onSignOut: () => void;
   onForceSync: () => void;
-  onUpdateSettings: (patch: Partial<Pick<UserProgressData, 'language' | 'dailyGoalXp'>>) => void;
+  onUpdateSettings: (
+    patch: Partial<Pick<UserProgressData, 'language' | 'appLanguage' | 'dailyGoalXp'>>
+  ) => void;
   onImportProgress: (data: UserProgressData) => void;
   onResetProgress: () => void;
 }
@@ -39,6 +45,7 @@ export function ProfileSyncView({
   syncStatus,
   userEmail,
   userDisplayName,
+  isOwner,
   syncError,
   onSignIn,
   onSignOut,
@@ -47,6 +54,8 @@ export function ProfileSyncView({
   onImportProgress,
   onResetProgress,
 }: ProfileSyncViewProps) {
+  const t = getStrings(progress.appLanguage);
+  const isUrduUI = progress.appLanguage === 'ur';
   const stats = computeOverallStats(progress);
   const week = getLastSevenDays();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -64,7 +73,7 @@ export function ProfileSyncView({
     a.download = `salahpath-backup-${new Date().toISOString().slice(0, 10)}.json`;
     a.click();
     URL.revokeObjectURL(url);
-    setBackupNotice('Backup file downloaded.');
+    setBackupNotice(t.backupDownloaded);
   };
 
   const handleImport = async (file: File | undefined) => {
@@ -73,13 +82,13 @@ export function ProfileSyncView({
       const text = await file.text();
       const parsed = parseBackupFile(text);
       if (!parsed) {
-        setBackupNotice('Could not read that file. Choose a SalahPath JSON backup.');
+        setBackupNotice(t.backupBadFile);
         return;
       }
       onImportProgress(parsed);
-      setBackupNotice('Backup restored and saved.');
+      setBackupNotice(t.backupRestored);
     } catch {
-      setBackupNotice('Could not import that file.');
+      setBackupNotice(t.backupImportFail);
     }
   };
 
@@ -87,49 +96,45 @@ export function ProfileSyncView({
     <div className="mx-auto max-w-5xl px-4 pb-28 pt-5 sm:px-6 lg:pb-12 lg:pt-8 space-y-6">
       <div>
         <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-[#17211F]">
-          Progress &amp; Sync
+          {t.progressTitle}
         </h1>
-        <p className="mt-1 text-sm text-[#52635E]">
-          Track your complete Salah journey and keep it synced across your devices.
-        </p>
+        <p className="mt-1 text-sm text-[#52635E]">{t.progressSubtitle}</p>
       </div>
 
       {/* Top Metrics Row */}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         <div className="rounded-2xl border border-[#E4DFD5] bg-white p-5">
-          <p className="text-xs font-medium text-[#52635E]">Overall Learned</p>
+          <p className="text-xs font-medium text-[#52635E]">{t.overallLearned}</p>
           <p className="mt-1 text-2xl font-bold text-[#0D6B4F] tabular-nums">
             {stats.percentPhrases}%
           </p>
           <p className="text-xs text-[#6B7A75] tabular-nums">
-            {stats.masteredPhrasesCount}/{stats.totalPhrases} phrases
+            {stats.masteredPhrasesCount}/{stats.totalPhrases}
           </p>
         </div>
         <div className="rounded-2xl border border-[#E4DFD5] bg-white p-5">
-          <p className="text-xs font-medium text-[#52635E]">Remaining</p>
+          <p className="text-xs font-medium text-[#52635E]">{t.remainingLabel}</p>
           <p className="mt-1 text-2xl font-bold text-[#17211F] tabular-nums">
             {stats.remainingPhrasesCount}
           </p>
           <p className="text-xs text-[#6B7A75] tabular-nums">
-            {stats.remainingLessonsCount} lessons left
+            {t.lessonsLeft(stats.remainingLessonsCount)}
           </p>
         </div>
         <div className="rounded-2xl border border-[#E4DFD5] bg-white p-5">
-          <p className="text-xs font-medium text-[#52635E]">Current Streak</p>
+          <p className="text-xs font-medium text-[#52635E]">{t.currentStreak}</p>
           <p className="mt-1 text-2xl font-bold text-[#D97706] tabular-nums">
             {progress.streak}
           </p>
           <p className="text-xs text-[#6B7A75] tabular-nums">
-            Best: {progress.bestStreak} days
+            {t.bestStreak(progress.bestStreak)}
           </p>
         </div>
         <div className="rounded-2xl border border-[#E4DFD5] bg-white p-5">
-          <p className="text-xs font-medium text-[#52635E]">Total XP</p>
-          <p className="mt-1 text-2xl font-bold text-[#17211F] tabular-nums">
-            {progress.xp}
-          </p>
+          <p className="text-xs font-medium text-[#52635E]">{t.totalXpLabel}</p>
+          <p className="mt-1 text-2xl font-bold text-[#17211F] tabular-nums">{progress.xp}</p>
           <p className="text-xs text-[#6B7A75] tabular-nums">
-            {progress.todayXp}/{progress.dailyGoalXp} today
+            {t.todayXpSub(progress.todayXp, progress.dailyGoalXp)}
           </p>
         </div>
       </div>
@@ -142,10 +147,8 @@ export function ProfileSyncView({
               <Cloud className="h-5 w-5" />
             </div>
             <div>
-              <h2 className="text-lg font-bold text-[#17211F]">Cross-Device Cloud Sync</h2>
-              <p className="text-sm text-[#52635E]">
-                Sign in with Google to sync streaks, XP, and completed lessons automatically across phones and computers.
-              </p>
+              <h2 className="text-lg font-bold text-[#17211F]">{t.crossDeviceSync}</h2>
+              <p className="text-sm text-[#52635E]">{t.crossDeviceSyncDesc}</p>
             </div>
           </div>
 
@@ -154,18 +157,20 @@ export function ProfileSyncView({
               <div className="flex items-center justify-between gap-2">
                 <div className="min-w-0">
                   <p className="text-sm font-bold text-[#17211F] truncate">
-                    {userDisplayName || 'Signed in'}
+                    {userDisplayName || t.signedInFallback}
                   </p>
-                  <p className="text-xs text-[#52635E] truncate">{userEmail}</p>
+                  <p className="text-xs text-[#52635E] truncate" dir="ltr">
+                    {userEmail}
+                  </p>
                 </div>
                 <span className="text-xs font-semibold text-[#0D6B4F] whitespace-nowrap">
                   {syncStatus === 'syncing'
-                    ? 'Syncing...'
+                    ? t.statusSyncing
                     : syncStatus === 'offline'
-                    ? 'Offline'
+                    ? t.statusOffline
                     : syncStatus === 'error'
-                    ? 'Retry needed'
-                    : 'Synced'}
+                    ? t.statusRetry
+                    : t.statusSynced}
                 </span>
               </div>
               <div className="flex flex-wrap gap-2">
@@ -174,8 +179,10 @@ export function ProfileSyncView({
                   onClick={onForceSync}
                   className="min-h-[40px] inline-flex items-center gap-1.5 rounded-xl border border-[#E4DFD5] bg-white px-4 text-xs font-bold text-[#0D6B4F] hover:border-[#0D6B4F]"
                 >
-                  <RefreshCw className={`h-3.5 w-3.5 ${syncStatus === 'syncing' ? 'animate-spin' : ''}`} />
-                  Sync Now
+                  <RefreshCw
+                    className={`h-3.5 w-3.5 ${syncStatus === 'syncing' ? 'animate-spin' : ''}`}
+                  />
+                  {t.syncNow}
                 </button>
                 <button
                   type="button"
@@ -183,7 +190,7 @@ export function ProfileSyncView({
                   className="min-h-[40px] inline-flex items-center gap-1.5 rounded-xl border border-[#E4DFD5] bg-white px-4 text-xs font-semibold text-[#52635E] hover:text-[#17211F]"
                 >
                   <LogOut className="h-3.5 w-3.5" />
-                  Sign Out
+                  {t.signOut}
                 </button>
               </div>
             </div>
@@ -193,23 +200,19 @@ export function ProfileSyncView({
               onClick={onSignIn}
               className="min-h-[48px] w-full rounded-xl btn-tactile-emerald text-sm font-bold"
             >
-              Sign in with Google to Sync
+              {t.signInGoogleSync}
             </button>
           )}
 
-          {syncError && (
-            <p className="text-xs text-[#991B1B]">{syncError}</p>
-          )}
+          {syncError && <p className="text-xs text-[#991B1B]">{syncError}</p>}
 
           {/* Local Storage & JSON File Backup */}
           <div className="border-t border-[#EFEBE3] pt-5 space-y-3">
             <div className="flex items-center gap-2 text-sm font-bold text-[#17211F]">
               <HardDrive className="h-4 w-4 text-[#52635E]" />
-              <span>Local Storage &amp; Backup File</span>
+              <span>{t.localBackupTitle}</span>
             </div>
-            <p className="text-xs text-[#52635E]">
-              Every completed lesson is saved immediately on this device so you can learn offline. Export a JSON file anytime to store in Google Drive or move manually.
-            </p>
+            <p className="text-xs text-[#52635E]">{t.localBackupDesc}</p>
             <div className="flex flex-wrap gap-2">
               <button
                 type="button"
@@ -217,7 +220,7 @@ export function ProfileSyncView({
                 className="min-h-[42px] inline-flex items-center gap-2 rounded-xl btn-tactile-surface px-4 text-xs font-bold"
               >
                 <Download className="h-4 w-4 text-[#0D6B4F]" />
-                Export Backup
+                {t.exportBackup}
               </button>
               <button
                 type="button"
@@ -225,7 +228,7 @@ export function ProfileSyncView({
                 className="min-h-[42px] inline-flex items-center gap-2 rounded-xl btn-tactile-surface px-4 text-xs font-bold"
               >
                 <Upload className="h-4 w-4 text-[#0D6B4F]" />
-                Import Backup
+                {t.importBackup}
               </button>
               <input
                 ref={fileInputRef}
@@ -235,19 +238,47 @@ export function ProfileSyncView({
                 onChange={(e) => handleImport(e.target.files?.[0])}
               />
             </div>
-            {backupNotice && (
-              <p className="text-xs font-medium text-[#0D6B4F]">{backupNotice}</p>
-            )}
+            {backupNotice && <p className="text-xs font-medium text-[#0D6B4F]">{backupNotice}</p>}
           </div>
         </section>
 
-        {/* Preferences, Streak Calendar & Install */}
+        {/* Preferences, App Language, Streak Calendar & Install */}
         <section className="rounded-3xl border border-[#E4DFD5] bg-white p-6 space-y-6">
-          {/* 7-Day Activity */}
+          {/* App Interface Language (English / Urdu) */}
           <div>
             <div className="flex items-center gap-2">
+              <Globe className="h-4 w-4 text-[#0D6B4F]" />
+              <p className="text-sm font-bold text-[#17211F]">{t.appLanguageTitle}</p>
+            </div>
+            <p className="mt-1 text-xs text-[#52635E]">{t.appLanguageDesc}</p>
+            <div className="mt-3 grid grid-cols-2 gap-2">
+              {(
+                [
+                  { id: 'en', label: 'English' },
+                  { id: 'ur', label: 'اردو' },
+                ] as { id: AppLanguage; label: string }[]
+              ).map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => onUpdateSettings({ appLanguage: opt.id })}
+                  className={`min-h-[44px] rounded-xl text-sm font-bold border transition-colors ${
+                    progress.appLanguage === opt.id
+                      ? 'border-[#0D6B4F] bg-[#0D6B4F] text-white'
+                      : 'border-[#E4DFD5] bg-[#FAF8F4] text-[#17211F] hover:border-[#0D6B4F]'
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* 7-Day Activity */}
+          <div className="border-t border-[#EFEBE3] pt-5">
+            <div className="flex items-center gap-2">
               <Flame className="h-5 w-5 text-[#D97706]" />
-              <h2 className="text-lg font-bold text-[#17211F]">This Week’s Streak</h2>
+              <h2 className="text-base font-bold text-[#17211F]">{t.weekStreakTitle}</h2>
             </div>
             <div className="mt-4 grid grid-cols-7 gap-2">
               {week.map((day) => {
@@ -263,9 +294,15 @@ export function ProfileSyncView({
                           : 'bg-[#FAF8F4] text-[#83918C]'
                       }`}
                     >
-                      {studied ? <Check className="h-4 w-4 stroke-[2.5]" /> : day.label[0]}
+                      {studied ? (
+                        <Check className="h-4 w-4 stroke-[2.5]" />
+                      ) : (
+                        getDayLabel(day.label, progress.appLanguage, true)[0]
+                      )}
                     </div>
-                    <span className="text-[11px] text-[#52635E]">{day.label.slice(0, 3)}</span>
+                    <span className="text-[11px] text-[#52635E]">
+                      {getDayLabel(day.label, progress.appLanguage, true)}
+                    </span>
                   </div>
                 );
               })}
@@ -274,7 +311,7 @@ export function ProfileSyncView({
 
           {/* Daily Goal Picker */}
           <div className="border-t border-[#EFEBE3] pt-5">
-            <p className="text-sm font-bold text-[#17211F]">Daily XP Goal</p>
+            <p className="text-sm font-bold text-[#17211F]">{t.dailyXpGoal}</p>
             <div className="mt-3 grid grid-cols-4 gap-2">
               {[20, 40, 60, 100].map((goal) => (
                 <button
@@ -293,15 +330,15 @@ export function ProfileSyncView({
             </div>
           </div>
 
-          {/* Default Language */}
+          {/* Default Prayer Translation Language */}
           <div className="border-t border-[#EFEBE3] pt-5">
-            <p className="text-sm font-bold text-[#17211F]">Default Translation Language</p>
+            <p className="text-sm font-bold text-[#17211F]">{t.defaultTranslationTitle}</p>
             <div className="mt-3 grid grid-cols-3 gap-2">
               {(
                 [
-                  { id: 'en', label: 'English' },
-                  { id: 'ur', label: 'اردو' },
-                  { id: 'both', label: 'Both' },
+                  { id: 'en', label: t.langEnglish },
+                  { id: 'ur', label: t.langUrdu },
+                  { id: 'both', label: t.langBoth },
                 ] as { id: LanguageMode; label: string }[]
               ).map((opt) => (
                 <button
@@ -335,7 +372,7 @@ export function ProfileSyncView({
                 className="min-h-[46px] w-full inline-flex items-center justify-center gap-2 rounded-xl btn-tactile-surface text-sm font-bold"
               >
                 <Smartphone className="h-4 w-4 text-[#0D6B4F]" />
-                {isInstallable ? 'Install SalahPath on Device' : 'Add to iPhone Home Screen'}
+                {isInstallable ? t.installOnDevice : t.addToIphone}
               </button>
             </div>
           )}
@@ -348,20 +385,18 @@ export function ProfileSyncView({
                 onClick={() => setConfirmReset(true)}
                 className="text-xs font-semibold text-[#991B1B] hover:underline"
               >
-                Reset local progress
+                {t.resetLocalProgress}
               </button>
             ) : (
               <div className="flex items-center justify-between gap-3 rounded-xl bg-[#FEF2F2] p-3">
-                <span className="text-xs font-medium text-[#991B1B]">
-                  Reset all XP, streaks, and completed lessons?
-                </span>
+                <span className="text-xs font-medium text-[#991B1B]">{t.resetConfirmText}</span>
                 <div className="flex items-center gap-2 shrink-0">
                   <button
                     type="button"
                     onClick={() => setConfirmReset(false)}
                     className="rounded-lg bg-white px-3 py-1.5 text-xs font-semibold text-[#52635E]"
                   >
-                    Cancel
+                    {t.cancel}
                   </button>
                   <button
                     type="button"
@@ -371,7 +406,7 @@ export function ProfileSyncView({
                     }}
                     className="rounded-lg bg-[#DC2626] px-3 py-1.5 text-xs font-semibold text-white"
                   >
-                    Reset
+                    {t.reset}
                   </button>
                 </div>
               </div>
@@ -380,23 +415,30 @@ export function ProfileSyncView({
         </section>
       </div>
 
+      {/* Owner-only Usage Analytics & Feedback Inbox */}
+      {isOwner && <OwnerInsightsPanel appLanguage={progress.appLanguage} />}
+
       {/* Unit-by-Unit Progress Breakdown */}
       <section className="rounded-3xl border border-[#E4DFD5] bg-white p-6 space-y-4">
         <div className="flex items-center justify-between">
-          <h2 className="text-lg font-bold text-[#17211F]">Progress by Unit</h2>
+          <h2 className="text-lg font-bold text-[#17211F]">{t.progressByUnit}</h2>
           <span className="text-xs font-semibold text-[#52635E] tabular-nums">
-            {stats.completedLessonsCount} learned · {stats.remainingLessonsCount} remaining
+            {t.learnedRemainingMeta(stats.completedLessonsCount, stats.remainingLessonsCount)}
           </span>
         </div>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           {UNITS.map((unit) => {
             const unitLessons = LESSONS.filter((l) => l.unitId === unit.id);
-            const doneCount = unitLessons.filter((l) => progress.completedLessons.includes(l.id)).length;
+            const doneCount = unitLessons.filter((l) =>
+              progress.completedLessons.includes(l.id)
+            ).length;
             const pct = Math.round((doneCount / unitLessons.length) * 100);
             return (
               <div key={unit.id} className="space-y-1.5">
                 <div className="flex items-center justify-between text-sm">
-                  <span className="font-semibold text-[#17211F]">{unit.titleEn}</span>
+                  <span className="font-semibold text-[#17211F]">
+                    {isUrduUI ? unit.titleUr : unit.titleEn}
+                  </span>
                   <span className="text-xs font-bold text-[#0D6B4F] tabular-nums">
                     {doneCount}/{unitLessons.length}
                   </span>
@@ -416,17 +458,18 @@ export function ProfileSyncView({
       {showIOSGuide && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
           <div className="w-full max-w-sm rounded-3xl bg-white p-6">
-            <h3 className="text-lg font-bold text-[#17211F]">Add to Home Screen</h3>
+            <h3 className="text-lg font-bold text-[#17211F]">{t.iosModalTitle}</h3>
             <p className="mt-2 text-sm text-[#52635E]">
-              1. Tap the <strong>Share</strong> button in Safari.<br />
-              2. Scroll down and select <strong>Add to Home Screen</strong>.
+              {t.iosModalStep1}
+              <br />
+              {t.iosModalStep2}
             </p>
             <button
               type="button"
               onClick={() => setShowIOSGuide(false)}
               className="mt-5 min-h-[44px] w-full rounded-xl btn-tactile-emerald text-sm font-bold"
             >
-              Got it
+              {t.gotIt}
             </button>
           </div>
         </div>

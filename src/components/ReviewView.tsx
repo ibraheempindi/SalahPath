@@ -7,6 +7,7 @@ import {
   Search,
 } from 'lucide-react';
 import { LESSONS, PHRASES, UNITS } from '../data/curriculum';
+import { getPostureLabel, getStrings } from '../data/i18n';
 import { playPhraseAudio } from '../services/audio';
 import { LanguageMode, UserProgressData } from '../types/app';
 import { AudioButton } from './AudioButton';
@@ -18,6 +19,8 @@ interface ReviewViewProps {
 }
 
 export function ReviewView({ progress, onChangeLanguage }: ReviewViewProps) {
+  const t = getStrings(progress.appLanguage);
+  const isUrduUI = progress.appLanguage === 'ur';
   const [unitFilter, setUnitFilter] = useState<string>('all');
   const [mode, setMode] = useState<'list' | 'cards'>('list');
   const [search, setSearch] = useState('');
@@ -52,12 +55,10 @@ export function ReviewView({ progress, onChangeLanguage }: ReviewViewProps) {
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-[#17211F]">
-            Prayer Phrasebook
+            {t.phrasebookTitle}
           </h1>
           <p className="mt-1 text-sm text-[#52635E] tabular-nums">
-            {progress.masteredPhrases.length} of {PHRASES.length} phrases mastered
-            <span className="mx-1.5" aria-hidden="true">·</span>
-            Tap any phrase or word to hear Arabic audio
+            {t.phrasebookSubtitle(progress.masteredPhrases.length, PHRASES.length)}
           </p>
         </div>
 
@@ -70,7 +71,7 @@ export function ReviewView({ progress, onChangeLanguage }: ReviewViewProps) {
                 mode === 'list' ? 'bg-white text-[#0D6B4F] shadow-xs' : 'text-[#52635E]'
               }`}
             >
-              List
+              {t.listMode}
             </button>
             <button
               type="button"
@@ -83,7 +84,7 @@ export function ReviewView({ progress, onChangeLanguage }: ReviewViewProps) {
                 mode === 'cards' ? 'bg-white text-[#0D6B4F] shadow-xs' : 'text-[#52635E]'
               }`}
             >
-              Flashcards
+              {t.flashcardsMode}
             </button>
           </div>
 
@@ -92,7 +93,7 @@ export function ReviewView({ progress, onChangeLanguage }: ReviewViewProps) {
               [
                 { id: 'en', label: 'EN' },
                 { id: 'ur', label: 'اردو' },
-                { id: 'both', label: 'Both' },
+                { id: 'both', label: t.langBoth },
               ] as { id: LanguageMode; label: string }[]
             ).map((opt) => (
               <button
@@ -100,7 +101,9 @@ export function ReviewView({ progress, onChangeLanguage }: ReviewViewProps) {
                 type="button"
                 onClick={() => onChangeLanguage(opt.id)}
                 className={`min-h-[38px] rounded-lg px-3 text-xs font-bold whitespace-nowrap ${
-                  progress.language === opt.id ? 'bg-white text-[#0D6B4F] shadow-xs' : 'text-[#52635E]'
+                  progress.language === opt.id
+                    ? 'bg-white text-[#0D6B4F] shadow-xs'
+                    : 'text-[#52635E]'
                 }`}
               >
                 {opt.label}
@@ -113,7 +116,11 @@ export function ReviewView({ progress, onChangeLanguage }: ReviewViewProps) {
       {/* Filter & Search Bar */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
         <div className="relative flex-1">
-          <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#6B7A75]" />
+          <Search
+            className={`pointer-events-none absolute top-1/2 h-4 w-4 -translate-y-1/2 text-[#6B7A75] ${
+              isUrduUI ? 'right-3.5' : 'left-3.5'
+            }`}
+          />
           <input
             type="text"
             value={search}
@@ -121,15 +128,20 @@ export function ReviewView({ progress, onChangeLanguage }: ReviewViewProps) {
               setSearch(e.target.value);
               setCardIndex(0);
             }}
-            placeholder="Search Arabic, English, or Urdu..."
-            className="h-11 w-full rounded-xl border border-[#E4DFD5] bg-white pl-10 pr-4 text-sm text-[#17211F] placeholder:text-[#83918C] focus:border-[#0D6B4F] focus:outline-none"
+            placeholder={t.searchPlaceholder}
+            className={`h-11 w-full rounded-xl border border-[#E4DFD5] bg-white text-sm text-[#17211F] placeholder:text-[#83918C] focus:border-[#0D6B4F] focus:outline-none ${
+              isUrduUI ? 'pr-10 pl-4' : 'pl-10 pr-4'
+            }`}
           />
         </div>
         <div className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0">
           {[
-            { id: 'all', label: 'All' },
-            { id: 'mastered', label: 'Mastered' },
-            ...UNITS.map((u) => ({ id: u.id, label: u.titleEn.split(' ')[0] })),
+            { id: 'all', label: t.filterAll },
+            { id: 'mastered', label: t.filterMastered },
+            ...UNITS.map((u) => ({
+              id: u.id,
+              label: isUrduUI ? u.titleUr : u.titleEn.split(' ')[0],
+            })),
           ].map((tab) => (
             <button
               key={tab.id}
@@ -154,21 +166,16 @@ export function ReviewView({ progress, onChangeLanguage }: ReviewViewProps) {
       {/* Empty State */}
       {filteredPhrases.length === 0 ? (
         <div className="rounded-3xl border border-[#E4DFD5] bg-white p-10 text-center">
-          <p className="text-base font-bold text-[#17211F]">No matching phrases yet</p>
+          <p className="text-base font-bold text-[#17211F]">{t.noMatchingTitle}</p>
           <p className="mt-1 text-sm text-[#52635E]">
-            {unitFilter === 'mastered'
-              ? 'Complete a lesson on the Learn path to start filling your mastered deck.'
-              : 'Try clearing your search or choosing another unit.'}
+            {unitFilter === 'mastered' ? t.noMatchingMastered : t.noMatchingSearch}
           </p>
         </div>
       ) : mode === 'cards' && activeCard ? (
-        /* Flashcard Deck Mode */
         <div className="mx-auto max-w-xl space-y-5">
           <div className="flex items-center justify-between text-xs font-semibold text-[#52635E] tabular-nums">
-            <span>
-              Card {safeCardIdx + 1} of {filteredPhrases.length}
-            </span>
-            <span>{activeCard.postureLabel}</span>
+            <span>{t.cardOf(safeCardIdx + 1, filteredPhrases.length)}</span>
+            <span>{getPostureLabel(activeCard.postureLabel, progress.appLanguage)}</span>
           </div>
 
           <button
@@ -179,7 +186,9 @@ export function ReviewView({ progress, onChangeLanguage }: ReviewViewProps) {
             <p className="font-arabic text-3xl sm:text-4xl font-bold text-[#17211F]">
               {activeCard.arabic}
             </p>
-            <p className="mt-3 text-sm text-[#52635E]">{activeCard.transliteration}</p>
+            <p className="mt-3 text-sm text-[#52635E]" dir="ltr">
+              {activeCard.transliteration}
+            </p>
 
             {flipped ? (
               <div className="mt-6 w-full border-t border-[#EFEBE3] pt-5 animate-pop-in">
@@ -194,7 +203,7 @@ export function ReviewView({ progress, onChangeLanguage }: ReviewViewProps) {
             ) : (
               <p className="mt-8 inline-flex items-center gap-1.5 text-xs font-semibold text-[#0D6B4F]">
                 <RotateCw className="h-3.5 w-3.5" />
-                Tap card to reveal translation
+                {t.tapToReveal}
               </p>
             )}
           </button>
@@ -209,10 +218,10 @@ export function ReviewView({ progress, onChangeLanguage }: ReviewViewProps) {
               className="min-h-[48px] inline-flex items-center gap-1 rounded-xl btn-tactile-surface px-4 text-sm font-semibold"
             >
               <ChevronLeft className="h-4 w-4" />
-              Prev
+              {t.prev}
             </button>
 
-            <AudioButton text={activeCard.arabic} label="Listen" />
+            <AudioButton text={activeCard.arabic} label={t.listen} />
 
             <button
               type="button"
@@ -222,13 +231,12 @@ export function ReviewView({ progress, onChangeLanguage }: ReviewViewProps) {
               }}
               className="min-h-[48px] inline-flex items-center gap-1 rounded-xl btn-tactile-surface px-4 text-sm font-semibold"
             >
-              Next
+              {t.next}
               <ChevronRight className="h-4 w-4" />
             </button>
           </div>
         </div>
       ) : (
-        /* Phrasebook List Mode */
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
           {filteredPhrases.map((phrase) => {
             const mastered = progress.masteredPhrases.includes(phrase.id);
@@ -239,10 +247,10 @@ export function ReviewView({ progress, onChangeLanguage }: ReviewViewProps) {
               >
                 <div>
                   <div className="flex items-center justify-between gap-2 text-xs text-[#6B7A75]">
-                    <span>{phrase.postureLabel}</span>
+                    <span>{getPostureLabel(phrase.postureLabel, progress.appLanguage)}</span>
                     {mastered && (
                       <span className="inline-flex items-center gap-1 font-semibold text-[#0D6B4F]">
-                        <Check className="h-3.5 w-3.5" /> Mastered
+                        <Check className="h-3.5 w-3.5" /> {t.masteredLabel}
                       </span>
                     )}
                   </div>
@@ -250,7 +258,7 @@ export function ReviewView({ progress, onChangeLanguage }: ReviewViewProps) {
                   <p className="mt-3 font-arabic text-2xl sm:text-3xl font-bold text-[#17211F] text-right">
                     {phrase.arabic}
                   </p>
-                  <p className="mt-1 text-xs font-medium text-[#52635E]">
+                  <p className="mt-1 text-xs font-medium text-[#52635E]" dir="ltr">
                     {phrase.transliteration}
                   </p>
 
@@ -278,9 +286,19 @@ export function ReviewView({ progress, onChangeLanguage }: ReviewViewProps) {
                       </button>
                     ))}
                   </div>
-                  <div className="flex items-center gap-2 ml-auto">
-                    <AudioButton text={phrase.arabic} variant="slow" label="Slow" className="min-h-[38px] px-3 text-xs" />
-                    <AudioButton text={phrase.arabic} variant="subtle" label="Play" className="min-h-[38px] px-3 text-xs" />
+                  <div className="flex items-center gap-2">
+                    <AudioButton
+                      text={phrase.arabic}
+                      variant="slow"
+                      label={t.slow}
+                      className="min-h-[38px] px-3 text-xs"
+                    />
+                    <AudioButton
+                      text={phrase.arabic}
+                      variant="subtle"
+                      label={t.play}
+                      className="min-h-[38px] px-3 text-xs"
+                    />
                   </div>
                 </div>
               </article>

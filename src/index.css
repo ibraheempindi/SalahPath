@@ -41,14 +41,63 @@
   font-family: var(--font-arabic);
   direction: rtl;
   unicode-bidi: isolate;
-  line-height: 1.95;
+  line-height: 2.05;
+  padding-top: 0.1em;
+  padding-bottom: 0.1em;
 }
 
 .font-urdu {
   font-family: var(--font-urdu);
   direction: rtl;
   unicode-bidi: isolate;
-  line-height: 2.35;
+  line-height: 2.55;
+  padding-top: 0.18em;
+  padding-bottom: 0.18em;
+}
+
+/* Generous global vertical metrics for Noto Nastaliq Urdu to eliminate clipping & overlap */
+.app-urdu {
+  font-family: var(--font-urdu), var(--font-sans);
+  line-height: 2.25;
+}
+
+.app-urdu h1,
+.app-urdu h2,
+.app-urdu h3 {
+  line-height: 2.15 !important;
+  padding-top: 0.12em;
+  padding-bottom: 0.12em;
+}
+
+.app-urdu p,
+.app-urdu span,
+.app-urdu label,
+.app-urdu li {
+  line-height: 2.15;
+}
+
+.app-urdu button {
+  line-height: 2;
+}
+
+/* Prevent horizontal/vertical descender clipping on Nastaliq headings and titles */
+.app-urdu .truncate {
+  overflow: visible;
+  text-overflow: clip;
+  white-space: normal;
+}
+
+/* Keep tight metrics crisp for English numbers, inputs, and Arabic verses */
+.app-urdu .tabular-nums,
+.app-urdu input,
+.app-urdu textarea,
+.app-urdu code {
+  font-family: var(--font-sans);
+}
+
+.app-urdu .font-arabic {
+  font-family: var(--font-arabic);
+  line-height: 2.05 !important;
 }
 
 .tabular-nums {

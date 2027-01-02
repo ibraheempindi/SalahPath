@@ -8,19 +8,24 @@ import {
   Turtle,
 } from 'lucide-react';
 import { PHRASES } from '../data/curriculum';
+import { getPostureLabel, getStrings } from '../data/i18n';
 import { playPhraseAudio, stopPlayback } from '../services/audio';
-import { LanguageMode } from '../types/app';
+import { AppLanguage, LanguageMode } from '../types/app';
 import { TranslationBlock } from './TranslationBlock';
 
 interface AudioCompanionViewProps {
   language: LanguageMode;
+  appLanguage: AppLanguage;
   onChangeLanguage: (mode: LanguageMode) => void;
 }
 
 export function AudioCompanionView({
   language,
+  appLanguage,
   onChangeLanguage,
 }: AudioCompanionViewProps) {
+  const t = getStrings(appLanguage);
+  const isUrduUI = appLanguage === 'ur';
   const [currentIndex, setCurrentIndex] = useState(0);
   const [isPlaying, setIsPlaying] = useState(false);
   const [slowMode, setSlowMode] = useState(false);
@@ -48,12 +53,9 @@ export function AudioCompanionView({
       setCurrentIndex(idx);
       await playPhraseAudio(phrase.arabic, { lang: 'ar', slow });
       if (runId !== runIdRef.current) break;
-      // Short calm pause between prayer phrases
       await new Promise((r) => window.setTimeout(r, 650));
       if (runId !== runIdRef.current) break;
-      if (repeat) {
-        continue;
-      }
+      if (repeat) continue;
       if (idx + 1 >= PHRASES.length) {
         setIsPlaying(false);
         break;
@@ -86,11 +88,9 @@ export function AudioCompanionView({
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-[#17211F]">
-            Guided Prayer Audio
+            {t.guidedAudioTitle}
           </h1>
-          <p className="mt-1 text-sm text-[#52635E]">
-            Listen step by step from Takbeer to Salam with synchronized translation.
-          </p>
+          <p className="mt-1 text-sm text-[#52635E]">{t.guidedAudioSubtitle}</p>
         </div>
 
         <div className="inline-flex self-start rounded-xl border border-[#E4DFD5] bg-[#EFEBE3] p-1">
@@ -98,7 +98,7 @@ export function AudioCompanionView({
             [
               { id: 'en', label: 'EN' },
               { id: 'ur', label: 'اردو' },
-              { id: 'both', label: 'Both' },
+              { id: 'both', label: t.langBoth },
             ] as { id: LanguageMode; label: string }[]
           ).map((opt) => (
             <button
@@ -118,15 +118,15 @@ export function AudioCompanionView({
       {/* Main Active Recitation Card */}
       <section className="rounded-3xl border border-[#E4DFD5] bg-white p-6 sm:p-10 text-center">
         <p className="text-xs font-semibold text-[#0D6B4F] tabular-nums">
-          Step {currentIndex + 1} of {PHRASES.length}
+          {t.stepOf(currentIndex + 1, PHRASES.length)}
           <span className="mx-2 opacity-60" aria-hidden="true">·</span>
-          {activePhrase.postureLabel}
+          {getPostureLabel(activePhrase.postureLabel, appLanguage)}
         </p>
 
         <p className="mt-5 font-arabic text-3xl sm:text-5xl font-bold text-[#17211F]">
           {activePhrase.arabic}
         </p>
-        <p className="mt-3 text-sm sm:text-base font-medium text-[#52635E]">
+        <p className="mt-3 text-sm sm:text-base font-medium text-[#52635E]" dir="ltr">
           {activePhrase.transliteration}
         </p>
 
@@ -141,7 +141,7 @@ export function AudioCompanionView({
         </div>
 
         {/* Transport Controls */}
-        <div className="mt-8 flex items-center justify-center gap-3 sm:gap-4">
+        <div className="mt-8 flex items-center justify-center gap-3 sm:gap-4" dir="ltr">
           <button
             type="button"
             onClick={() => {
@@ -149,7 +149,7 @@ export function AudioCompanionView({
               setSlowMode(nextSlow);
               if (isPlaying) startFrom(currentIndex, nextSlow, repeatOne);
             }}
-            aria-label="Toggle slow recitation"
+            aria-label={t.slow}
             className={`min-h-[44px] inline-flex items-center gap-1.5 rounded-xl px-3.5 text-xs font-bold border transition-colors ${
               slowMode
                 ? 'border-[#0D6B4F] bg-[#E8F3EE] text-[#0D6B4F]'
@@ -157,14 +157,14 @@ export function AudioCompanionView({
             }`}
           >
             <Turtle className="h-4 w-4" />
-            Slow
+            {t.slow}
           </button>
 
           <button
             type="button"
             onClick={() => handleJump(currentIndex - 1)}
             disabled={currentIndex === 0}
-            aria-label="Previous phrase"
+            aria-label={t.prev}
             className="flex h-12 w-12 items-center justify-center rounded-xl border border-[#E4DFD5] bg-white text-[#17211F] hover:border-[#0D6B4F] disabled:opacity-40"
           >
             <SkipBack className="h-5 w-5" />
@@ -173,17 +173,21 @@ export function AudioCompanionView({
           <button
             type="button"
             onClick={togglePlay}
-            aria-label={isPlaying ? 'Pause prayer audio' : 'Play prayer audio'}
+            aria-label={isPlaying ? 'Pause' : t.play}
             className="flex h-16 w-16 items-center justify-center rounded-2xl btn-tactile-emerald"
           >
-            {isPlaying ? <Pause className="h-7 w-7 fill-current" /> : <Play className="h-7 w-7 fill-current ml-0.5" />}
+            {isPlaying ? (
+              <Pause className="h-7 w-7 fill-current" />
+            ) : (
+              <Play className="h-7 w-7 fill-current ml-0.5" />
+            )}
           </button>
 
           <button
             type="button"
             onClick={() => handleJump(currentIndex + 1)}
             disabled={currentIndex === PHRASES.length - 1}
-            aria-label="Next phrase"
+            aria-label={t.next}
             className="flex h-12 w-12 items-center justify-center rounded-xl border border-[#E4DFD5] bg-white text-[#17211F] hover:border-[#0D6B4F] disabled:opacity-40"
           >
             <SkipForward className="h-5 w-5" />
@@ -196,7 +200,7 @@ export function AudioCompanionView({
               setRepeatOne(nextRepeat);
               if (isPlaying) startFrom(currentIndex, slowMode, nextRepeat);
             }}
-            aria-label="Toggle repeat phrase"
+            aria-label={t.loop}
             className={`min-h-[44px] inline-flex items-center gap-1.5 rounded-xl px-3.5 text-xs font-bold border transition-colors ${
               repeatOne
                 ? 'border-[#D97706] bg-[#FEF3C7] text-[#B45309]'
@@ -204,11 +208,10 @@ export function AudioCompanionView({
             }`}
           >
             <Repeat className="h-4 w-4" />
-            Loop
+            {t.loop}
           </button>
         </div>
 
-        {/* Scrubber bar */}
         <div className="mt-6 h-2 w-full overflow-hidden rounded-full bg-[#EFEBE3]">
           <div
             className="h-full rounded-full bg-[#0D6B4F] transition-all duration-300"
@@ -220,7 +223,7 @@ export function AudioCompanionView({
       {/* Full Sequence Queue */}
       <section className="overflow-hidden rounded-3xl border border-[#E4DFD5] bg-white">
         <div className="border-b border-[#EFEBE3] px-5 py-4 sm:px-6">
-          <h2 className="text-base font-bold text-[#17211F]">Complete Salah Sequence</h2>
+          <h2 className="text-base font-bold text-[#17211F]">{t.completeSequence}</h2>
         </div>
         <div className="divide-y divide-[#F2EFE8]">
           {PHRASES.map((phrase, idx) => {
@@ -230,9 +233,9 @@ export function AudioCompanionView({
                 key={phrase.id}
                 type="button"
                 onClick={() => handleJump(idx)}
-                className={`flex w-full items-center gap-4 px-5 py-3.5 sm:px-6 text-left transition-colors ${
-                  active ? 'bg-[#E8F3EE]/70' : 'hover:bg-[#FAF8F4]'
-                }`}
+                className={`flex w-full items-center gap-4 px-5 py-3.5 sm:px-6 transition-colors ${
+                  isUrduUI ? 'text-right' : 'text-left'
+                } ${active ? 'bg-[#E8F3EE]/70' : 'hover:bg-[#FAF8F4]'}`}
               >
                 <span
                   className={`flex h-8 w-8 items-center justify-center rounded-lg text-xs font-bold tabular-nums shrink-0 ${
@@ -242,11 +245,12 @@ export function AudioCompanionView({
                   {idx + 1}
                 </span>
                 <div className="min-w-0 flex-1">
-                  <p className="text-sm font-semibold text-[#17211F] truncate">
+                  <p className="text-sm font-semibold text-[#17211F] truncate" dir="ltr">
                     {phrase.transliteration}
                   </p>
                   <p className="text-xs text-[#6B7A75] truncate">
-                    {phrase.postureLabel} · {language === 'ur' ? phrase.ur : phrase.en}
+                    {getPostureLabel(phrase.postureLabel, appLanguage)} ·{' '}
+                    {isUrduUI || language === 'ur' ? phrase.ur : phrase.en}
                   </p>
                 </div>
                 <span className="hidden sm:block font-arabic text-xl text-[#17211F] shrink-0">

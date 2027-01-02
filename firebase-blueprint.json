@@ -50,7 +50,12 @@
         "language": {
           "type": "string",
           "enum": ["en", "ur", "both"],
-          "description": "Preferred translation display language mode."
+          "description": "Preferred prayer translation language mode."
+        },
+        "appLanguage": {
+          "type": "string",
+          "enum": ["en", "ur"],
+          "description": "Preferred app interface language."
         },
         "completedLessons": {
           "type": "array",
@@ -90,10 +95,101 @@
         "todayDate",
         "hearts",
         "language",
+        "appLanguage",
         "completedLessons",
         "masteredPhrases",
         "studyDays",
         "updatedAtMs",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "LearnerStats": {
+      "title": "LearnerStats",
+      "description": "Zero-PII compact learner summary used exclusively by the app owner to view usage counts and lesson popularity.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "xp": { "type": "number" },
+        "streak": { "type": "number" },
+        "completedLessonsCount": { "type": "number" },
+        "masteredPhrasesCount": { "type": "number" },
+        "completedLessons": { "type": "array" },
+        "lastActiveDate": {
+          "type": "string",
+          "maxLength": 10,
+          "pattern": "^$|^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "language": {
+          "type": "string",
+          "enum": ["en", "ur", "both"]
+        },
+        "appLanguage": {
+          "type": "string",
+          "enum": ["en", "ur"]
+        },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId",
+        "xp",
+        "streak",
+        "completedLessonsCount",
+        "masteredPhrasesCount",
+        "completedLessons",
+        "lastActiveDate",
+        "language",
+        "appLanguage",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "FeedbackReport": {
+      "title": "FeedbackReport",
+      "description": "User-submitted bug report or improvement suggestion. Readable only by the verified app owner.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "category": {
+          "type": "string",
+          "enum": ["bug", "improvement", "content", "other"]
+        },
+        "message": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 1000
+        },
+        "contactEmail": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "appLanguage": {
+          "type": "string",
+          "enum": ["en", "ur"]
+        },
+        "status": {
+          "type": "string",
+          "enum": ["new", "reviewed", "resolved"]
+        },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId",
+        "category",
+        "message",
+        "contactEmail",
+        "appLanguage",
+        "status",
         "createdAt",
         "updatedAt"
       ]
@@ -103,6 +199,14 @@
     "/users/{userId}/progress/{docId}": {
       "schema": { "$ref": "#/entities/UserProgress" },
       "description": "Per-user private progress document (docId: main). Zero PII stored."
+    },
+    "/learnerStats/{userId}": {
+      "schema": { "$ref": "#/entities/LearnerStats" },
+      "description": "Zero-PII compact learner summary writable by owner and listable strictly by the app owner."
+    },
+    "/feedback/{feedbackId}": {
+      "schema": { "$ref": "#/entities/FeedbackReport" },
+      "description": "Bug reports and feedback submissions. Creatable by verified signed-in users, readable/manageable strictly by the app owner."
     }
   }
 }

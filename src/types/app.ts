@@ -1,6 +1,8 @@
 export type LanguageMode = 'en' | 'ur' | 'both';
 
-export type ActiveTab = 'learn' | 'review' | 'audio' | 'profile';
+export type AppLanguage = 'en' | 'ur';
+
+export type ActiveTab = 'learn' | 'review' | 'audio' | 'profile' | 'help';
 
 export type PostureKey = 'standing' | 'bowing' | 'rising' | 'prostrating' | 'sitting' | 'closing';
 
@@ -55,7 +57,8 @@ export interface UserProgressData {
   todayXp: number;
   todayDate: string; // YYYY-MM-DD or ''
   hearts: number;
-  language: LanguageMode;
+  language: LanguageMode; // Prayer translation language
+  appLanguage: AppLanguage; // Entire app UI language
   completedLessons: string[];
   masteredPhrases: string[];
   studyDays: string[]; // Recent YYYY-MM-DD dates (bounded)
@@ -101,4 +104,31 @@ export interface BackupPayload {
   version: 1;
   exportedAt: string;
   progress: UserProgressData;
+}
+
+export type FeedbackCategory = 'bug' | 'improvement' | 'content' | 'other';
+export type FeedbackStatus = 'new' | 'reviewed' | 'resolved';
+
+export interface FeedbackEntry {
+  id: string;
+  ownerId: string;
+  category: FeedbackCategory;
+  message: string;
+  contactEmail: string;
+  appLanguage: AppLanguage;
+  status: FeedbackStatus;
+  createdAtMs: number;
+}
+
+export interface LearnerStatsEntry {
+  id: string;
+  ownerId: string;
+  xp: number;
+  streak: number;
+  completedLessonsCount: number;
+  masteredPhrasesCount: number;
+  completedLessons: string[];
+  lastActiveDate: string;
+  language: LanguageMode;
+  appLanguage: AppLanguage;
 }

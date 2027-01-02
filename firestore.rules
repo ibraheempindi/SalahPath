@@ -18,6 +18,10 @@ service cloud.firestore {
       return isSignedIn() && request.auth.uid == userId;
     }
 
+    function isAdmin() {
+      return isVerified() && request.auth.token.email == 'pindi104@gmail.com';
+    }
+
     function isValidId(id) {
       return id is string && id.size() > 0 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
     }
@@ -70,6 +74,7 @@ service cloud.firestore {
           'todayDate',
           'hearts',
           'language',
+          'appLanguage',
           'completedLessons',
           'masteredPhrases',
           'studyDays',
@@ -90,10 +95,85 @@ service cloud.firestore {
         && isValidDateString(data.todayDate)
         && data.hearts is number && data.hearts >= 1 && data.hearts <= 5
         && data.language is string && data.language in ['en', 'ur', 'both']
+        && (!('appLanguage' in data) || (data.appLanguage is string && data.appLanguage in ['en', 'ur']))
         && isValidStringList(data.completedLessons, 50)
         && isValidStringList(data.masteredPhrases, 100)
         && isValidStringList(data.studyDays, 180)
         && data.updatedAtMs is number && data.updatedAtMs >= 0
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidLearnerStats(data, userId) {
+      return data.keys().hasAll([
+          'ownerId',
+          'xp',
+          'streak',
+          'completedLessonsCount',
+          'masteredPhrasesCount',
+          'completedLessons',
+          'lastActiveDate',
+          'language',
+          'appLanguage',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId',
+          'xp',
+          'streak',
+          'completedLessonsCount',
+          'masteredPhrasesCount',
+          'completedLessons',
+          'lastActiveDate',
+          'language',
+          'appLanguage',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.ownerId is string
+        && data.ownerId.size() <= 128
+        && data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && data.xp is number && data.xp >= 0 && data.xp <= 1000000
+        && data.streak is number && data.streak >= 0 && data.streak <= 3650
+        && data.completedLessonsCount is number && data.completedLessonsCount >= 0 && data.completedLessonsCount <= 50
+        && data.masteredPhrasesCount is number && data.masteredPhrasesCount >= 0 && data.masteredPhrasesCount <= 100
+        && isValidStringList(data.completedLessons, 50)
+        && isValidDateString(data.lastActiveDate)
+        && data.language is string && data.language in ['en', 'ur', 'both']
+        && data.appLanguage is string && data.appLanguage in ['en', 'ur']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidFeedback(data) {
+      return data.keys().hasAll([
+          'ownerId',
+          'category',
+          'message',
+          'contactEmail',
+          'appLanguage',
+          'status',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId',
+          'category',
+          'message',
+          'contactEmail',
+          'appLanguage',
+          'status',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.ownerId is string && data.ownerId.size() > 0 && data.ownerId.size() <= 128
+        && data.category is string && data.category in ['bug', 'improvement', 'content', 'other']
+        && data.message is string && data.message.size() >= 5 && data.message.size() <= 1000
+        && data.contactEmail is string && data.contactEmail.size() <= 160
+        && data.appLanguage is string && data.appLanguage in ['en', 'ur']
+        && data.status is string && data.status in ['new', 'reviewed', 'resolved']
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }
@@ -130,6 +210,7 @@ service cloud.firestore {
           'todayDate',
           'hearts',
           'language',
+          'appLanguage',
           'completedLessons',
           'masteredPhrases',
           'studyDays',
@@ -138,6 +219,67 @@ service cloud.firestore {
         ]);
 
       allow delete: if isVerified() && isValidId(userId) && isValidId(docId) && docId == 'main' && isOwner(userId);
+    }
+
+    // Zero-PII learner summary for owner-only analytics
+    match /learnerStats/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+
+      allow create: if isVerified()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidLearnerStats(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerified()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidLearnerStats(incoming(), userId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'xp',
+          'streak',
+          'completedLessonsCount',
+          'masteredPhrasesCount',
+          'completedLessons',
+          'lastActiveDate',
+          'language',
+          'appLanguage',
+          'updatedAt'
+        ]);
+
+      allow delete: if isAdmin();
+    }
+
+    // Bug reports & feedback (PII strictly isolated to app owner)
+    match /feedback/{feedbackId} {
+      allow get: if isValidId(feedbackId) && isAdmin();
+      allow list: if isAdmin();
+
+      allow create: if isVerified()
+        && isValidId(feedbackId)
+        && isValidFeedback(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().status == 'new'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isAdmin()
+        && isValidId(feedbackId)
+        && isValidFeedback(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().message == existing().message
+        && incoming().contactEmail == existing().contactEmail
+        && incoming().category == existing().category
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']);
+
+      allow delete: if isAdmin() && isValidId(feedbackId);
     }
   }
 }

@@ -1,7 +1,7 @@
 import { doc, getDoc, serverTimestamp, setDoc, updateDoc } from 'firebase/firestore';
 import { UserProgressData } from '../types/app';
 import { auth, db, handleFirestoreError, OperationType } from './firebase';
-import { sanitizeProgress } from './progress';
+import { getTodayKey, sanitizeProgress } from './progress';
 
 function progressDocPath(uid: string): string {
   return `users/${uid}/progress/main`;
@@ -35,6 +35,7 @@ export async function saveCloudProgress(uid: string, progress: UserProgressData)
     todayDate: clean.todayDate,
     hearts: clean.hearts,
     language: clean.language,
+    appLanguage: clean.appLanguage,
     completedLessons: clean.completedLessons.slice(0, 50),
     masteredPhrases: clean.masteredPhrases.slice(0, 100),
     studyDays: clean.studyDays.slice(-180),
@@ -52,6 +53,30 @@ export async function saveCloudProgress(uid: string, progress: UserProgressData)
       });
     } else {
       await updateDoc(ref, payload);
+    }
+
+    // Keep compact zero-PII aggregate stats synced for owner insights
+    const statsRef = doc(db, 'learnerStats', uid);
+    const statsExisting = await getDoc(statsRef);
+    const statsPayload = {
+      ownerId: uid,
+      xp: clean.xp,
+      streak: clean.streak,
+      completedLessonsCount: clean.completedLessons.length,
+      masteredPhrasesCount: clean.masteredPhrases.length,
+      completedLessons: clean.completedLessons.slice(0, 50),
+      lastActiveDate: getTodayKey(),
+      language: clean.language,
+      appLanguage: clean.appLanguage,
+      updatedAt: serverTimestamp(),
+    };
+    if (!statsExisting.exists()) {
+      await setDoc(statsRef, {
+        ...statsPayload,
+        createdAt: serverTimestamp(),
+      });
+    } else {
+      await updateDoc(statsRef, statsPayload);
     }
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, path);

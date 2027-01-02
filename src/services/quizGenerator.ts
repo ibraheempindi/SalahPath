@@ -1,5 +1,7 @@
-import { getPhrasesForLesson, PHRASES } from '../data/curriculum';
+import { getPhrasesForLesson, LESSONS, PHRASES } from '../data/curriculum';
 import { PrayerPhrase, QuizStep } from '../types/app';
+
+const LESSON_ORDER_MAP = new Map<string, number>(LESSONS.map((l) => [l.id, l.order]));
 
 function shuffle<T>(items: T[]): T[] {
   const copy = [...items];
@@ -10,12 +12,69 @@ function shuffle<T>(items: T[]): T[] {
   return copy;
 }
 
-function pickDistractors(target: PrayerPhrase, count: number): PrayerPhrase[] {
-  const pool = shuffle(PHRASES.filter((p) => p.id !== target.id));
-  // Prefer phrases with similar length for meaningful challenge
-  const sameLesson = pool.filter((p) => p.lessonId === target.lessonId);
-  const others = pool.filter((p) => p.lessonId !== target.lessonId);
-  return [...sameLesson, ...others].slice(0, count);
+function normalizeText(value: string): string {
+  return value
+    .trim()
+    .toLowerCase()
+    .replace(/\s+/g, ' ');
+}
+
+function isSameContent(a: PrayerPhrase, b: PrayerPhrase): boolean {
+  return (
+    a.id === b.id ||
+    normalizeText(a.arabic) === normalizeText(b.arabic) ||
+    normalizeText(a.en) === normalizeText(b.en) ||
+    normalizeText(a.ur) === normalizeText(b.ur)
+  );
+}
+
+function deduplicatePhrases(phrases: PrayerPhrase[]): PrayerPhrase[] {
+  const result: PrayerPhrase[] = [];
+  for (const phrase of phrases) {
+    if (!result.some((existing) => isSameContent(existing, phrase))) {
+      result.push(phrase);
+    }
+  }
+  return result;
+}
+
+/**
+ * Picks unique distractors prioritizing:
+ *  1. Other phrases in the same lesson
+ *  2. Phrases from already-learned earlier lessons (never jumping ahead when avoidable)
+ *  3. Earliest later lessons only if strictly needed to fill multiple-choice options
+ */
+function pickDistractors(
+  excludedPhrases: PrayerPhrase[],
+  count: number,
+  currentLessonId: string,
+  allowFutureFallback = true
+): PrayerPhrase[] {
+  const currentOrder = LESSON_ORDER_MAP.get(currentLessonId) ?? 1;
+
+  const sameLesson = shuffle(
+    PHRASES.filter((p) => p.lessonId === currentLessonId)
+  );
+  const earlierLessons = shuffle(
+    PHRASES.filter((p) => (LESSON_ORDER_MAP.get(p.lessonId) ?? 999) < currentOrder)
+  );
+  const futureLessons = allowFutureFallback
+    ? PHRASES.filter((p) => (LESSON_ORDER_MAP.get(p.lessonId) ?? 999) > currentOrder)
+        .sort(
+          (a, b) =>
+            (LESSON_ORDER_MAP.get(a.lessonId) ?? 999) -
+            (LESSON_ORDER_MAP.get(b.lessonId) ?? 999)
+        )
+    : [];
+
+  const chosen: PrayerPhrase[] = [];
+  for (const candidate of [...sameLesson, ...earlierLessons, ...futureLessons]) {
+    if (chosen.length >= count) break;
+    if (excludedPhrases.some((ex) => isSameContent(ex, candidate))) continue;
+    if (chosen.some((ex) => isSameContent(ex, candidate))) continue;
+    chosen.push(candidate);
+  }
+  return chosen;
 }
 
 export function buildLessonSteps(lessonId: string): QuizStep[] {
@@ -35,7 +94,7 @@ export function buildLessonSteps(lessonId: string): QuizStep[] {
 
   // Step 2: Listen & Match (hear Arabic, choose English/Urdu meaning)
   for (const phrase of lessonPhrases.slice(0, 3)) {
-    const options = shuffle([phrase, ...pickDistractors(phrase, 3)]);
+    const options = shuffle([phrase, ...pickDistractors([phrase], 3, lessonId, true)]);
     steps.push({
       kind: 'listen-choice',
       id: `listen-${phrase.id}`,
@@ -65,25 +124,32 @@ export function buildLessonSteps(lessonId: string): QuizStep[] {
     });
   }
 
-  // Step 4: Meaning check on the last phrase or remaining phrases
+  // Step 4: Meaning check on the last phrase
   const quizTarget = lessonPhrases[lessonPhrases.length - 1];
   steps.push({
     kind: 'meaning-choice',
     id: `meaning-${quizTarget.id}`,
     phrase: quizTarget,
-    options: shuffle([quizTarget, ...pickDistractors(quizTarget, 3)]),
+    options: shuffle([quizTarget, ...pickDistractors([quizTarget], 3, lessonId, true)]),
   });
 
-  // Step 5: Pair match round (2–4 phrases)
+  // Step 5: Pair match round — strictly current lesson + ALREADY LEARNED earlier lessons only!
+  const uniqueLessonPhrases = deduplicatePhrases(lessonPhrases).slice(0, 4);
   const matchSource =
-    lessonPhrases.length >= 3
-      ? lessonPhrases.slice(0, 4)
-      : [...lessonPhrases, ...pickDistractors(lessonPhrases[0], 3 - lessonPhrases.length)];
-  steps.push({
-    kind: 'pair-match',
-    id: `match-${lessonId}`,
-    phrases: matchSource,
-  });
+    uniqueLessonPhrases.length >= 3
+      ? uniqueLessonPhrases
+      : [
+          ...uniqueLessonPhrases,
+          ...pickDistractors(uniqueLessonPhrases, 3 - uniqueLessonPhrases.length, lessonId, false),
+        ];
+
+  if (matchSource.length >= 2) {
+    steps.push({
+      kind: 'pair-match',
+      id: `match-${lessonId}`,
+      phrases: matchSource,
+    });
+  }
 
   return steps;
 }

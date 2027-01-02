@@ -8,16 +8,23 @@ import {
   X,
   XCircle,
 } from 'lucide-react';
-import { getPhrasesForLesson, LESSON_MAP } from '../data/curriculum';
-import { playFeedbackChime, playPhraseAudio, stopPlayback } from '../services/audio';
+import { getPhrasesForLesson, LESSON_MAP, LESSONS } from '../data/curriculum';
+import { getPostureLabel, getStrings } from '../data/i18n';
+import {
+  playFeedbackChime,
+  playPhraseAudio,
+  prefetchAudioQueue,
+  stopPlayback,
+} from '../services/audio';
 import { buildLessonSteps } from '../services/quizGenerator';
-import { LanguageMode, PrayerPhrase, QuizStep } from '../types/app';
+import { AppLanguage, LanguageMode, PrayerPhrase, QuizStep } from '../types/app';
 import { AudioButton } from './AudioButton';
 import { TranslationBlock } from './TranslationBlock';
 
 interface LessonPlayerProps {
   lessonId: string;
   language: LanguageMode;
+  appLanguage: AppLanguage;
   hearts: number;
   streak: number;
   onExit: () => void;
@@ -28,24 +35,25 @@ interface LessonPlayerProps {
 export function LessonPlayer({
   lessonId,
   language,
+  appLanguage,
   hearts,
   streak,
   onExit,
   onComplete,
   onLoseHeart,
 }: LessonPlayerProps) {
+  const t = getStrings(appLanguage);
+  const isUrduUI = appLanguage === 'ur';
   const lesson = LESSON_MAP.get(lessonId);
   const steps = useMemo(() => buildLessonSteps(lessonId), [lessonId]);
   const [stepIndex, setStepIndex] = useState(0);
   const [finished, setFinished] = useState(false);
 
-  // Per-step interaction state
   const [selectedOptionId, setSelectedOptionId] = useState<string | null>(null);
   const [selectedWordIds, setSelectedWordIds] = useState<string[]>([]);
   const [feedback, setFeedback] = useState<'none' | 'correct' | 'wrong'>('none');
   const [mistakes, setMistakes] = useState(0);
 
-  // Pair Match state
   const [selectedArabicId, setSelectedArabicId] = useState<string | null>(null);
   const [selectedMeaningId, setSelectedMeaningId] = useState<string | null>(null);
   const [matchedIds, setMatchedIds] = useState<string[]>([]);
@@ -66,12 +74,30 @@ export function LessonPlayer({
   }, [currentStep]);
 
   useEffect(() => {
+    // Prefetch all audio for the current lesson (normal first, then slow)
+    // and gently warm the next lesson so playback feels instantaneous.
+    const currentPhrases = getPhrasesForLesson(lessonId);
+    const currentLessonIdx = LESSONS.findIndex((l) => l.id === lessonId);
+    const nextLesson =
+      currentLessonIdx >= 0 && currentLessonIdx + 1 < LESSONS.length
+        ? LESSONS[currentLessonIdx + 1]
+        : null;
+    const nextPhrases = nextLesson ? getPhrasesForLesson(nextLesson.id) : [];
+
+    const cancelPrefetch = prefetchAudioQueue(
+      [
+        ...currentPhrases.map((p) => ({ text: p.arabic, lang: 'ar' as const, slow: false })),
+        ...nextPhrases.map((p) => ({ text: p.arabic, lang: 'ar' as const, slow: false })),
+      ],
+      3
+    );
+
     return () => {
+      cancelPrefetch();
       stopPlayback();
     };
-  }, []);
+  }, [lessonId]);
 
-  // Auto-play audio gracefully on listen steps
   useEffect(() => {
     if (!currentStep || finished) return;
     if (currentStep.kind === 'listen-choice') {
@@ -142,16 +168,18 @@ export function LessonPlayer({
     if (!currentStep || currentStep.kind !== 'pair-match') return;
     if (!arabicId || !meaningId) return;
 
-    if (arabicId === meaningId) {
+    const uniqueTargetCount = new Set(currentStep.phrases.map((p) => p.id)).size;
+
+    if (arabicId === meaningId && !matchedIds.includes(arabicId)) {
       const next = [...matchedIds, arabicId];
       setMatchedIds(next);
       setSelectedArabicId(null);
       setSelectedMeaningId(null);
       playFeedbackChime('correct');
-      if (next.length === currentStep.phrases.length) {
+      if (next.length >= uniqueTargetCount) {
         setFeedback('correct');
       }
-    } else {
+    } else if (arabicId !== meaningId) {
       setWrongPairKey(`${arabicId}:${meaningId}`);
       playFeedbackChime('wrong');
       setMistakes((m) => m + 1);
@@ -181,7 +209,8 @@ export function LessonPlayer({
     (currentStep.kind === 'listen-choice' && !selectedOptionId) ||
     (currentStep.kind === 'meaning-choice' && !selectedOptionId) ||
     (currentStep.kind === 'word-builder' && selectedWordIds.length !== currentStep.correctOrder.length) ||
-    (currentStep.kind === 'pair-match' && matchedIds.length < currentStep.phrases.length);
+    (currentStep.kind === 'pair-match' &&
+      matchedIds.length < new Set(currentStep.phrases.map((p) => p.id)).size);
 
   if (finished) {
     const bonusXp = mistakes === 0 ? 10 : 0;
@@ -189,8 +218,11 @@ export function LessonPlayer({
     const lessonPhrases = getPhrasesForLesson(lesson.id);
 
     return (
-      <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#FAF8F4] px-4 py-8 overflow-y-auto">
-        {/* Lightweight subtle confetti burst */}
+      <div
+        className={`fixed inset-0 z-50 flex items-center justify-center bg-[#FAF8F4] px-4 py-8 overflow-y-auto ${
+          isUrduUI ? 'app-urdu' : ''
+        }`}
+      >
         <div className="pointer-events-none fixed inset-0 overflow-hidden" aria-hidden="true">
           {Array.from({ length: 18 }).map((_, i) => (
             <span
@@ -212,26 +244,25 @@ export function LessonPlayer({
           <div className="mx-auto flex h-20 w-20 items-center justify-center rounded-3xl bg-[#E8F3EE] text-[#0D6B4F]">
             <Sparkles className="h-10 w-10" />
           </div>
-          <h2 className="mt-5 text-2xl font-bold text-[#17211F]">Lesson complete</h2>
+          <h2 className="mt-5 text-2xl font-bold text-[#17211F]">{t.lessonComplete}</h2>
           <p className="mt-1.5 text-sm text-[#52635E]">
-            {lesson.titleEn} · {lessonPhrases.length}{' '}
-            {lessonPhrases.length === 1 ? 'phrase' : 'phrases'} mastered
+            {isUrduUI ? lesson.titleUr : lesson.titleEn} · {t.phrasesMeta(lessonPhrases.length)}
           </p>
 
           <div className="mt-6 grid grid-cols-3 gap-3 border-y border-[#EFEBE3] py-5">
             <div>
               <p className="text-xl font-bold text-[#0D6B4F] tabular-nums">+{totalXp}</p>
-              <p className="text-xs text-[#52635E]">XP earned</p>
+              <p className="text-xs text-[#52635E]">{t.xpEarned}</p>
             </div>
             <div>
               <p className="text-xl font-bold text-[#D97706] tabular-nums">{Math.max(1, streak)}</p>
-              <p className="text-xs text-[#52635E]">Day streak</p>
+              <p className="text-xs text-[#52635E]">{t.dayStreakShort}</p>
             </div>
             <div>
               <p className="text-xl font-bold text-[#17211F] tabular-nums">
                 {mistakes === 0 ? '100%' : `${Math.max(60, 100 - mistakes * 12)}%`}
               </p>
-              <p className="text-xs text-[#52635E]">Accuracy</p>
+              <p className="text-xs text-[#52635E]">{t.accuracy}</p>
             </div>
           </div>
 
@@ -241,7 +272,7 @@ export function LessonPlayer({
               onClick={onExit}
               className="min-h-[48px] w-full rounded-xl btn-tactile-emerald text-sm font-bold"
             >
-              Continue Path
+              {t.continuePath}
             </button>
             <button
               type="button"
@@ -254,7 +285,7 @@ export function LessonPlayer({
               className="min-h-[44px] w-full inline-flex items-center justify-center gap-2 rounded-xl border border-[#E4DFD5] bg-white text-sm font-semibold text-[#52635E] hover:border-[#0D6B4F] hover:text-[#0D6B4F]"
             >
               <RotateCcw className="h-4 w-4" />
-              Practice Again
+              {t.practiceAgain}
             </button>
           </div>
         </div>
@@ -263,7 +294,7 @@ export function LessonPlayer({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex flex-col bg-[#FAF8F4]">
+    <div className={`fixed inset-0 z-50 flex flex-col bg-[#FAF8F4] ${isUrduUI ? 'app-urdu' : ''}`}>
       {/* Sticky Top Bar */}
       <header className="flex items-center gap-4 border-b border-[#E4DFD5] bg-white px-4 py-3 sm:px-6 pt-safe">
         <button
@@ -272,7 +303,7 @@ export function LessonPlayer({
             stopPlayback();
             onExit();
           }}
-          aria-label="Close lesson"
+          aria-label={t.closeLesson}
           className="flex h-11 w-11 items-center justify-center rounded-xl text-[#52635E] hover:bg-[#FAF8F4] hover:text-[#17211F] shrink-0"
         >
           <X className="h-5 w-5" />
@@ -300,24 +331,24 @@ export function LessonPlayer({
             <div className="space-y-6 animate-pop-in">
               <div className="space-y-1">
                 <p className="text-xs font-semibold text-[#0D6B4F]">
-                  New phrase
+                  {t.newPhrase}
                   <span className="mx-1.5 opacity-60" aria-hidden="true">·</span>
-                  {currentStep.phrase.postureLabel}
+                  {getPostureLabel(currentStep.phrase.postureLabel, appLanguage)}
                 </p>
-                <h2 className="text-xl font-bold text-[#17211F]">Listen and learn the meaning</h2>
+                <h2 className="text-xl font-bold text-[#17211F]">{t.listenLearnHeading}</h2>
               </div>
 
               <div className="rounded-3xl border border-[#E4DFD5] bg-white p-6 sm:p-8 text-center">
                 <p className="font-arabic text-3xl sm:text-4xl font-bold text-[#17211F]">
                   {currentStep.phrase.arabic}
                 </p>
-                <p className="mt-3 text-sm font-medium text-[#52635E]">
+                <p className="mt-3 text-sm font-medium text-[#52635E]" dir="ltr">
                   {currentStep.phrase.transliteration}
                 </p>
 
                 <div className="mt-5 flex items-center justify-center gap-3">
-                  <AudioButton text={currentStep.phrase.arabic} label="Listen" />
-                  <AudioButton text={currentStep.phrase.arabic} variant="slow" label="Slow" />
+                  <AudioButton text={currentStep.phrase.arabic} label={t.listen} />
+                  <AudioButton text={currentStep.phrase.arabic} variant="slow" label={t.slow} />
                 </div>
 
                 <div className="mt-6 border-t border-[#F2EFE8] pt-5">
@@ -332,7 +363,7 @@ export function LessonPlayer({
 
                 {(currentStep.phrase.tipEn || currentStep.phrase.tipUr) && (
                   <p className="mt-4 text-xs text-[#6B7A75]">
-                    {language === 'ur' && currentStep.phrase.tipUr
+                    {(isUrduUI || language === 'ur') && currentStep.phrase.tipUr
                       ? currentStep.phrase.tipUr
                       : currentStep.phrase.tipEn}
                   </p>
@@ -341,9 +372,7 @@ export function LessonPlayer({
 
               {/* Word-by-word interactive chips */}
               <div className="space-y-2.5">
-                <p className="text-xs font-semibold text-[#52635E]">
-                  Tap any word to hear its pronunciation
-                </p>
+                <p className="text-xs font-semibold text-[#52635E]">{t.tapWordHint}</p>
                 <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3" dir="rtl">
                   {currentStep.phrase.words.map((word, idx) => (
                     <button
@@ -371,9 +400,9 @@ export function LessonPlayer({
           {currentStep?.kind === 'listen-choice' && (
             <div className="space-y-6 animate-pop-in">
               <div>
-                <p className="text-xs font-semibold text-[#0D6B4F]">Listen &amp; match</p>
+                <p className="text-xs font-semibold text-[#0D6B4F]">{t.listenMatch}</p>
                 <h2 className="mt-1 text-xl sm:text-2xl font-bold text-[#17211F]">
-                  What does this prayer phrase mean?
+                  {t.whatPhraseMean}
                 </h2>
               </div>
 
@@ -382,13 +411,11 @@ export function LessonPlayer({
                   type="button"
                   onClick={() => playPhraseAudio(currentStep.phrase.arabic, { lang: 'ar' })}
                   className="flex h-20 w-20 items-center justify-center rounded-3xl btn-tactile-emerald"
-                  aria-label="Play prayer audio"
+                  aria-label={t.listen}
                 >
                   <Volume2 className="h-9 w-9" />
                 </button>
-                <div className="flex items-center gap-2">
-                  <AudioButton text={currentStep.phrase.arabic} variant="slow" label="Play slowly" />
-                </div>
+                <AudioButton text={currentStep.phrase.arabic} variant="slow" label={t.playSlowly} />
                 {feedback !== 'none' && (
                   <p className="font-arabic text-2xl text-[#17211F] pt-2">
                     {currentStep.phrase.arabic}
@@ -404,7 +431,8 @@ export function LessonPlayer({
                   if (feedback !== 'none' && isCorrectOpt) {
                     stateStyle = 'border-2 border-[#0D6B4F] bg-[#E8F3EE] text-[#0D6B4F]';
                   } else if (feedback === 'wrong' && isSelected) {
-                    stateStyle = 'border-2 border-[#DC2626] bg-[#FEF2F2] text-[#991B1B] animate-shake-soft';
+                    stateStyle =
+                      'border-2 border-[#DC2626] bg-[#FEF2F2] text-[#991B1B] animate-shake-soft';
                   } else if (isSelected) {
                     stateStyle = 'border-2 border-[#0D6B4F] bg-[#F4FAF7] text-[#17211F]';
                   }
@@ -415,7 +443,9 @@ export function LessonPlayer({
                       type="button"
                       disabled={feedback !== 'none'}
                       onClick={() => setSelectedOptionId(opt.id)}
-                      className={`min-h-[60px] w-full rounded-2xl px-5 py-3.5 text-left transition-all ${stateStyle}`}
+                      className={`min-h-[60px] w-full rounded-2xl px-5 py-3.5 transition-all ${
+                        language === 'ur' ? 'text-right' : 'text-left'
+                      } ${stateStyle}`}
                     >
                       {pickOptionLabel(opt)}
                     </button>
@@ -428,9 +458,9 @@ export function LessonPlayer({
           {currentStep?.kind === 'meaning-choice' && (
             <div className="space-y-6 animate-pop-in">
               <div>
-                <p className="text-xs font-semibold text-[#0D6B4F]">Translation check</p>
+                <p className="text-xs font-semibold text-[#0D6B4F]">{t.translationCheck}</p>
                 <h2 className="mt-1 text-xl sm:text-2xl font-bold text-[#17211F]">
-                  Select the correct translation
+                  {t.selectTranslation}
                 </h2>
               </div>
 
@@ -438,9 +468,11 @@ export function LessonPlayer({
                 <p className="font-arabic text-3xl sm:text-4xl font-bold text-[#17211F]">
                   {currentStep.phrase.arabic}
                 </p>
-                <p className="mt-2 text-sm text-[#52635E]">{currentStep.phrase.transliteration}</p>
+                <p className="mt-2 text-sm text-[#52635E]" dir="ltr">
+                  {currentStep.phrase.transliteration}
+                </p>
                 <div className="mt-4 flex justify-center">
-                  <AudioButton text={currentStep.phrase.arabic} variant="subtle" label="Hear Arabic" />
+                  <AudioButton text={currentStep.phrase.arabic} variant="subtle" label={t.hearArabic} />
                 </div>
               </div>
 
@@ -462,7 +494,9 @@ export function LessonPlayer({
                       type="button"
                       disabled={feedback !== 'none'}
                       onClick={() => setSelectedOptionId(opt.id)}
-                      className={`min-h-[60px] w-full rounded-2xl px-5 py-3.5 text-left transition-all ${stateStyle}`}
+                      className={`min-h-[60px] w-full rounded-2xl px-5 py-3.5 transition-all ${
+                        language === 'ur' ? 'text-right' : 'text-left'
+                      } ${stateStyle}`}
                     >
                       {pickOptionLabel(opt)}
                     </button>
@@ -475,9 +509,9 @@ export function LessonPlayer({
           {currentStep?.kind === 'word-builder' && (
             <div className="space-y-6 animate-pop-in">
               <div>
-                <p className="text-xs font-semibold text-[#0D6B4F]">Build the meaning</p>
+                <p className="text-xs font-semibold text-[#0D6B4F]">{t.buildMeaning}</p>
                 <h2 className="mt-1 text-xl sm:text-2xl font-bold text-[#17211F]">
-                  Arrange the words in order
+                  {t.arrangeWords}
                 </h2>
               </div>
 
@@ -486,19 +520,16 @@ export function LessonPlayer({
                   {currentStep.phrase.arabic}
                 </p>
                 <div className="mt-3 flex justify-center">
-                  <AudioButton text={currentStep.phrase.arabic} variant="subtle" label="Listen" />
+                  <AudioButton text={currentStep.phrase.arabic} variant="subtle" label={t.listen} />
                 </div>
               </div>
 
-              {/* Assembly Tray */}
               <div
                 className="min-h-[84px] flex flex-wrap gap-2 rounded-2xl border-2 border-dashed border-[#D3CCBE] bg-white p-4"
                 dir={language === 'ur' ? 'rtl' : 'ltr'}
               >
                 {selectedWordIds.length === 0 ? (
-                  <p className="text-sm text-[#83918C] self-center">
-                    Tap the tiles below to assemble the translation
-                  </p>
+                  <p className="text-sm text-[#83918C] self-center">{t.tapTilesPlaceholder}</p>
                 ) : (
                   selectedWordIds.map((wid) => {
                     const token = currentStep.bank.find((b) => b.id === wid);
@@ -522,7 +553,6 @@ export function LessonPlayer({
                 )}
               </div>
 
-              {/* Shuffled Word Bank */}
               <div
                 className="flex flex-wrap gap-2.5 justify-center"
                 dir={language === 'ur' ? 'rtl' : 'ltr'}
@@ -556,23 +586,22 @@ export function LessonPlayer({
           {currentStep?.kind === 'pair-match' && (
             <div className="space-y-6 animate-pop-in">
               <div>
-                <p className="text-xs font-semibold text-[#0D6B4F]">Quick match</p>
+                <p className="text-xs font-semibold text-[#0D6B4F]">{t.quickMatch}</p>
                 <h2 className="mt-1 text-xl sm:text-2xl font-bold text-[#17211F]">
-                  Tap the matching Arabic and translation pairs
+                  {t.tapMatchingPairs}
                 </h2>
               </div>
 
               <div className="grid grid-cols-2 gap-3">
-                {/* Arabic Column */}
                 <div className="space-y-2.5">
-                  {currentStep.phrases.map((phrase) => {
+                  {currentStep.phrases.map((phrase, idx) => {
                     const isMatched = matchedIds.includes(phrase.id);
                     const isSelected = selectedArabicId === phrase.id;
                     const isWrong = wrongPairKey?.startsWith(`${phrase.id}:`);
 
                     return (
                       <button
-                        key={phrase.id}
+                        key={`ar-${phrase.id}-${idx}`}
                         type="button"
                         disabled={isMatched}
                         onClick={() => {
@@ -598,16 +627,15 @@ export function LessonPlayer({
                   })}
                 </div>
 
-                {/* Meaning Column */}
                 <div className="space-y-2.5">
-                  {shuffledMatchMeanings.map((phrase) => {
+                  {shuffledMatchMeanings.map((phrase, idx) => {
                     const isMatched = matchedIds.includes(phrase.id);
                     const isSelected = selectedMeaningId === phrase.id;
                     const isWrong = wrongPairKey?.endsWith(`:${phrase.id}`);
 
                     return (
                       <button
-                        key={phrase.id}
+                        key={`mean-${phrase.id}-${idx}`}
                         type="button"
                         disabled={isMatched}
                         onClick={() => {
@@ -656,7 +684,7 @@ export function LessonPlayer({
             <div className="flex items-start gap-2.5 text-[#0D6B4F]">
               <CheckCircle2 className="h-6 w-6 shrink-0 mt-0.5" />
               <div>
-                <p className="text-base font-bold">MashaAllah, correct!</p>
+                <p className="text-base font-bold">{t.correctFeedback}</p>
                 {currentStep && 'phrase' in currentStep && (
                   <p className="text-xs text-[#094E3A]">
                     {language === 'ur' ? currentStep.phrase.ur : currentStep.phrase.en}
@@ -670,7 +698,7 @@ export function LessonPlayer({
             <div className="flex items-start gap-2.5 text-[#991B1B]">
               <XCircle className="h-6 w-6 shrink-0 mt-0.5" />
               <div>
-                <p className="text-base font-bold">Not quite — review the meaning:</p>
+                <p className="text-base font-bold">{t.wrongFeedback}</p>
                 {currentStep && 'phrase' in currentStep && (
                   <p className="text-xs text-[#7F1D1D]">
                     {language === 'ur' ? currentStep.phrase.ur : currentStep.phrase.en}
@@ -682,11 +710,11 @@ export function LessonPlayer({
 
           {feedback === 'none' && currentStep?.kind === 'study' && (
             <p className="text-xs text-[#52635E] hidden sm:block">
-              Step {stepIndex + 1} of {steps.length}
+              {t.stepOf(stepIndex + 1, steps.length)}
             </p>
           )}
 
-          <div className="sm:ml-auto w-full sm:w-auto">
+          <div className={`${isUrduUI ? 'sm:mr-auto' : 'sm:ml-auto'} w-full sm:w-auto`}>
             {feedback !== 'none' || currentStep?.kind === 'study' ? (
               <button
                 type="button"
@@ -695,16 +723,18 @@ export function LessonPlayer({
                   feedback === 'wrong' ? 'btn-tactile-saffron' : 'btn-tactile-emerald'
                 }`}
               >
-                {stepIndex + 1 >= steps.length ? 'Finish Lesson' : 'Continue'}
+                {stepIndex + 1 >= steps.length ? t.finishLesson : t.continueBtn}
               </button>
             ) : currentStep?.kind === 'pair-match' ? (
               <button
                 type="button"
-                disabled={matchedIds.length < currentStep.phrases.length}
+                disabled={
+                  matchedIds.length < new Set(currentStep.phrases.map((p) => p.id)).size
+                }
                 onClick={advance}
                 className="min-h-[48px] w-full sm:min-w-[160px] rounded-xl btn-tactile-emerald px-6 text-sm font-bold disabled:opacity-40"
               >
-                Continue
+                {t.continueBtn}
               </button>
             ) : (
               <button
@@ -713,7 +743,7 @@ export function LessonPlayer({
                 onClick={handleCheck}
                 className="min-h-[48px] w-full sm:min-w-[160px] rounded-xl btn-tactile-emerald px-6 text-sm font-bold disabled:opacity-40"
               >
-                Check Answer
+                {t.checkAnswer}
               </button>
             )}
           </div>

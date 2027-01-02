@@ -29,6 +29,7 @@ export function createInitialProgress(): UserProgressData {
     todayDate: getTodayKey(),
     hearts: MAX_HEARTS,
     language: 'both',
+    appLanguage: 'en',
     completedLessons: [],
     masteredPhrases: [],
     studyDays: [],
@@ -61,6 +62,8 @@ export function sanitizeProgress(raw: unknown): UserProgressData {
 
   const language: LanguageMode =
     r.language === 'en' || r.language === 'ur' || r.language === 'both' ? r.language : 'both';
+
+  const appLanguage = r.appLanguage === 'ur' ? 'ur' : 'en';
 
   const today = getTodayKey();
   const lastStudyDate = typeof r.lastStudyDate === 'string' && DATE_RE.test(r.lastStudyDate) ? r.lastStudyDate : '';
@@ -102,6 +105,7 @@ export function sanitizeProgress(raw: unknown): UserProgressData {
     todayDate: today,
     hearts,
     language,
+    appLanguage,
     completedLessons,
     masteredPhrases,
     studyDays,
@@ -152,6 +156,7 @@ export function mergeProgress(local: UserProgressData, cloud: UserProgressData):
     todayDate: today,
     hearts: newer.hearts,
     language: newer.language,
+    appLanguage: newer.appLanguage,
     completedLessons,
     masteredPhrases,
     studyDays,
